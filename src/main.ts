@@ -423,6 +423,8 @@ function sharePanel(planted = false) {
   // Chat apps remember a link's first picture for days. The ending changes when the picture does, so they always fetch the right one.
   const plain = `${location.origin}/t/${slug}`, link = tree?.card ? `${plain}?p=${tree.card.toString(36).slice(-5)}` : plain;
   const text = `I planted a Christmas tree. Leave me a gift to open at midnight on the 25th: ${link}`;
+  // People also copy the address straight from the browser.
+  if (location.pathname === `/t/${slug}`) history.replaceState(null, "", link);
   const native = "share" in navigator;
   show(
     heading("h2", planted ? "Your tree is planted" : "Share your tree"),

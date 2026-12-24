@@ -192,22 +192,29 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
 
 /** Puts the owner's name in the link preview people see in chat apps. */
 async function page(request: Request, env: Env, url: URL) {
-  const html = await env.ASSETS.fetch(new Request(new URL("/", url), { headers: request.headers }));
   const slug = url.pathname.match(/^\/t\/([a-z0-9_]{8})\/?$/)?.[1];
   const view = slug ? await env.TREES.getByName(slug).view(null) : null;
-  if (!view || !html.ok) return html;
+  if (!view) return env.ASSETS.fetch(new Request(new URL("/", url), { headers: request.headers }));
+  // Always the whole page: "unchanged since last time" would leave an app showing an old preview.
+  const html = await env.ASSETS.fetch(new Request(new URL("/", url)));
+  if (!html.ok) return html;
   // Chat apps need the full public address, and requests that come through Vercel arrive under the Worker's own.
   const site = url.hostname.endsWith(".workers.dev") ? "https://quismois.vercel.app" : url.origin;
-  const title = `${view.name}'s tree`;
+  const title = `${view.name}'s tree`, alt = `${view.name}'s Christmas tree in a snow globe`;
+  const line = `Wrap a gift, tuck a letter inside, and leave it for ${view.name} to open at midnight on Christmas.`;
+  const image = view.card ? `${site}/t/${slug}/${view.card}.jpg` : `${site}/trees/${view.style.shape}-${view.style.color}.jpg`;
   const set = (value: string) => ({ element(e: Element) { e.setAttribute("content", value); } });
-  return new HTMLRewriter()
+  const page = new HTMLRewriter()
     .on("title", { element(e) { e.setInnerContent(title); } })
-    .on('meta[property="og:title"]', set(title))
-    .on('meta[property="og:description"]', set(`Wrap a gift, tuck a letter inside, and leave it for ${view.name} to open at midnight on Christmas.`))
-    .on('meta[property="og:image"]', set(view.card ? `${site}/api/trees/${slug}/card.jpg?v=${view.card}` : `${site}/trees/${view.style.shape}-${view.style.color}.jpg`))
-    .on('meta[property="og:image:alt"]', set(`${view.name}'s Christmas tree in a snow globe`))
-    .on('meta[property="og:url"]', set(`${site}/t/${slug}`))
+    .on('meta[property="og:title"], meta[name="twitter:title"]', set(title))
+    .on('meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]', set(line))
+    .on('meta[property="og:image"], meta[property="og:image:secure_url"], meta[name="twitter:image"]', set(image))
+    .on('meta[property="og:image:alt"], meta[name="twitter:image:alt"]', set(alt))
     .transform(html);
+  const headers = new Headers(page.headers);
+  headers.delete("etag");
+  headers.set("content-type", "text/html; charset=utf-8");
+  return new Response(page.body, { status: 200, headers });
 }
 
 export default {
@@ -218,6 +225,9 @@ export default {
       const file = await env.ASSETS.fetch(request);
       return file.headers.get("content-type")?.startsWith("text/html") ? new Response("Gone", { status: 404, headers: { "cache-control": "no-store" } }) : file;
     }
+    // A tree's picture under a plain address, which every app's preview reader accepts.
+    const picture = url.pathname.match(/^\/t\/([a-z0-9_]{8})\/\d+\.jpg$/)?.[1];
+    if (picture) return api(request, env, `/api/trees/${picture}/card.jpg`);
     return url.pathname.startsWith("/api/") ? api(request, env, url.pathname) : page(request, env, url);
   },
 } satisfies ExportedHandler<Env>;
