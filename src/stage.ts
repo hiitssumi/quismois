@@ -174,6 +174,39 @@ export class Stage {
     if (this.count >= 0) this.lightCandles(this.count, true);
   }
 
+  /** Draws the globe, fully lit, onto another canvas. All in one go, so nothing flickers on screen. */
+  portrait(g: CanvasRenderingContext2D, w: number, h: number, x: number, y: number) {
+    if (!this.tree) return;
+    const { renderer, camera, haloMat } = this, ratio = renderer.getPixelRatio(), turn = this.world.rotation.y, on = this.bulbsOn, marks = this.marks.map((m) => m.visible);
+    const flames = this.tree.candles.map((c) => [c.flame.visible, c.halo.scale.x] as const), shown = this.preview?.group.visible;
+    this.bulbsOn = BULBS; this.paintBulbs();
+    this.world.rotation.y = 0;
+    this.marks.forEach((m) => { m.visible = false; });
+    if (this.preview) this.preview.group.visible = false;
+    this.tree.candles.forEach((c) => { c.flame.visible = c.halo.visible = true; c.halo.scale.setScalar(0.44); });
+    haloMat.uniforms.uOn.value = BULBS; haloMat.uniforms.uGlow.value = 1;
+    this.warm.intensity = 5; this.tree.topperMat.emissiveIntensity = 0.5;
+    renderer.setPixelRatio(1);
+    renderer.setSize(w * 2, h * 2, false);
+    haloMat.uniforms.uPx.value = (h * 2) / (2 * Math.tan(THREE.MathUtils.degToRad(14)));
+    const d = 9.75 / (2 * Math.tan(THREE.MathUtils.degToRad(14))), tilt = 0.26;
+    camera.aspect = w / h;
+    camera.position.set(0, 1.85 + Math.sin(tilt) * d, Math.cos(tilt) * d);
+    camera.lookAt(0, 1.85, 0);
+    camera.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
+    renderer.render(this.scene, camera);
+    g.drawImage(renderer.domElement, 0, 0, w, h);
+
+    this.tree.candles.forEach((c, i) => { c.flame.visible = c.halo.visible = flames[i][0]; c.halo.scale.setScalar(flames[i][1]); });
+    this.marks.forEach((m, i) => { m.visible = marks[i]; });
+    if (this.preview) this.preview.group.visible = shown!;
+    this.world.rotation.y = turn;
+    this.bulbsOn = on; this.paintBulbs();
+    renderer.setPixelRatio(ratio);
+    this.resize();
+    this.frame(0);
+  }
+
   writePlaque(name: string) {
     const c = this.plaque.image as HTMLCanvasElement, g = c.getContext("2d")!;
     const w = c.width, t = c.height;

@@ -31,6 +31,7 @@ export class Tree extends DurableObject<Env> {
     if (!meta) return null;
     const gifts = await this.ctx.storage.list<Gift>({ prefix: "gift:" });
     return {
+      card: await this.ctx.storage.get<number>("card"),
       name: meta.name, style: meta.style, createdAt: meta.createdAt, unlockAt: meta.unlockAt,
       now: Date.now(), owner: keyHash === meta.keyHash,
       gifts: [...gifts.values()].map(({ look, opened }) => ({ look, opened })),
@@ -44,6 +45,18 @@ export class Tree extends DurableObject<Env> {
     await this.ctx.storage.put(giftKey(count), { look, letter, opened: false } satisfies Gift);
     return count;
   }
+
+  /** The picture the tree's link shows. Only the owner can hang one. */
+  async hang(picture: ArrayBuffer, keyHash: string | null): Promise<number | "missing" | "not-owner"> {
+    const meta = await this.ctx.storage.get<Meta>("meta");
+    if (!meta) return "missing";
+    if (keyHash !== meta.keyHash) return "not-owner";
+    const at = Date.now();
+    await this.ctx.storage.put({ picture, card: at });
+    return at;
+  }
+
+  async picture() { return (await this.ctx.storage.get<ArrayBuffer>("picture")) ?? null; }
 
   /** The only way a letter ever leaves the server. */
   async openGift(index: number, keyHash: string | null): Promise<Letter | "missing" | "not-owner" | "too-early"> {
@@ -75,7 +88,36 @@ async function sha256(text: string) {
 const clean = (value: unknown, max: number) =>
   typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim().slice(0, max) : "";
 
+const MAX_PICTURE = 300_000;
+
+/** A tree's link picture: anyone may look at it, only the owner's browser may send it. */
+async function picture(request: Request, env: Env, slug: string): Promise<Response> {
+  const tree = env.TREES.getByName(slug);
+  if (request.method === "GET" || request.method === "HEAD") {
+    const data = await tree.picture();
+    return data
+      ? new Response(data, { headers: { "content-type": "image/jpeg", "content-length": String(data.byteLength), "cache-control": "public, max-age=86400", "x-content-type-options": "nosniff" } })
+      : fail(404, "This tree has no picture yet.");
+  }
+  if (request.method !== "POST") return fail(405, "That isn't possible here.");
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_PICTURE) return fail(413, "That picture is too big.");
+  if (!(await env.WRITE_LIMIT.limit({ key: visitor(request) })).success) return fail(429, "That's a lot at once. Wait a minute, then try again.");
+  const auth = request.headers.get("authorization")?.replace(/^Bearer /, ""), data = await request.arrayBuffer();
+  const [a, b, c] = new Uint8Array(data);
+  if (data.byteLength > MAX_PICTURE || a !== 0xff || b !== 0xd8 || c !== 0xff) return fail(400, "That isn't a picture this site can use.");
+  const card = await tree.hang(data, auth ? await sha256(auth) : null);
+  if (card === "missing") return fail(404, "There's no tree at this link.");
+  if (card === "not-owner") return fail(403, "Only the tree's owner can change its picture.");
+  return json({ card }, 201);
+}
+
+// Visitors who come through the Vercel address share Vercel's own address, so go by the one Vercel passes on.
+const visitor = (request: Request) =>
+  request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || request.headers.get("cf-connecting-ip") || "local";
+
 async function api(request: Request, env: Env, path: string): Promise<Response> {
+  const framed = path.match(/^\/api\/trees\/([a-z0-9_]{8})\/card\.jpg$/)?.[1];
+  if (framed) return picture(request, env, framed);
   const treeMatch = path.match(/^\/api\/trees\/([a-z0-9_]{8})(?:\/(gifts)(?:\/(\d{1,3})\/open)?)?$/);
   const auth = request.headers.get("authorization")?.replace(/^Bearer /, "");
   const keyHash = auth ? await sha256(auth) : null;
@@ -85,9 +127,7 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     if (Number(request.headers.get("content-length") ?? 0) > 20_000) return fail(413, "That letter is too long to send.");
     const opening = Boolean(treeMatch?.[3]);
     if (!opening) {
-      // Visitors who come through the Vercel address share Vercel's own address, so go by the one Vercel passes on.
-      const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || request.headers.get("cf-connecting-ip") || "local";
-      if (!(await env.WRITE_LIMIT.limit({ key: ip })).success) return fail(429, "That's a lot at once. Wait a minute, then try again.");
+      if (!(await env.WRITE_LIMIT.limit({ key: visitor(request) })).success) return fail(429, "That's a lot at once. Wait a minute, then try again.");
       const parsed = await request.json().catch(() => null);
       if (!parsed || typeof parsed !== "object") return fail(400, "That request couldn't be read.");
       body = parsed as Record<string, unknown>;
@@ -156,13 +196,17 @@ async function page(request: Request, env: Env, url: URL) {
   const slug = url.pathname.match(/^\/t\/([a-z0-9_]{8})\/?$/)?.[1];
   const view = slug ? await env.TREES.getByName(slug).view(null) : null;
   if (!view || !html.ok) return html;
+  // Chat apps need the full public address, and requests that come through Vercel arrive under the Worker's own.
+  const site = url.hostname.endsWith(".workers.dev") ? "https://quismois.vercel.app" : url.origin;
   const title = `${view.name}'s tree`;
   const set = (value: string) => ({ element(e: Element) { e.setAttribute("content", value); } });
   return new HTMLRewriter()
     .on("title", { element(e) { e.setInnerContent(title); } })
     .on('meta[property="og:title"]', set(title))
     .on('meta[property="og:description"]', set(`Wrap a gift, tuck a letter inside, and leave it for ${view.name} to open at midnight on Christmas.`))
-    .on('meta[property="og:image"]', set(`${url.origin}/share.jpg`))
+    .on('meta[property="og:image"]', set(view.card ? `${site}/api/trees/${slug}/card.jpg?v=${view.card}` : `${site}/share.jpg?v=2`))
+    .on('meta[property="og:image:alt"]', set(`${view.name}'s Christmas tree in a snow globe`))
+    .on('meta[property="og:url"]', set(`${site}/t/${slug}`))
     .transform(html);
 }
 

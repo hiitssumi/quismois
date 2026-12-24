@@ -17,7 +17,7 @@ export const THEMES: Record<TreeStyle["color"], Theme> = {
 export const themeOf = (color: TreeStyle["color"]) => THEMES[color] ?? THEMES.moss;
 
 /** Checkered border of hand-cut stars for the panels, as a border image. */
-function frame(t: Theme) {
+export function frame(t: Theme) {
   const dark = `oklch(0.24 ${t.c * 0.8} ${t.h2})`, light = `oklch(0.6 ${t.c * 1.3} ${t.h})`;
   let out = "";
   for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {

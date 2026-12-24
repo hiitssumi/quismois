@@ -171,7 +171,7 @@ function loadStage() {
 // ---------- things to try ----------
 
 /** One small invitation at a time, under the globe. Doing it brings up the next. */
-const TIPS = [["tree", "Tap the tree to light a candle"], ["spin", "Drag the globe to spin it"], ["snow", "Tap the snow to call the wolves"], ["poke", "Tap Santa when he flies by"], ["shake", "Now give it a good shake"]];
+const TIPS = [["tree", "Tap the tree to light a candle"], ["spin", "Drag the globe to spin it"], ["snow", "Tap the snow to call the wolves"], ["poke", "Tap Santa when he flies by"], ["snowfall", "Press Snow for a blizzard"]];
 const tip = h("p", { id: "tip" });
 document.body.append(tip);
 const done = new Set<string>();
@@ -324,6 +324,7 @@ async function openTree(at: string) {
   light(true);
   if (fresh) { fresh = false; sharePanel(true); } else treePanel();
   settle();
+  void hangPicture();
 }
 
 function treePanel() {
@@ -369,6 +370,25 @@ function copier(label: string, text: string, cls: string) {
   }, label);
 }
 
+/** Paints the picture this tree's link shows in chats and statuses, the first time its owner is here. */
+let painting = "";
+async function hangPicture() {
+  const at = slug, t = tree, key = keys()[at];
+  if (!t?.owner || t.card || !key || !stage || painting === at) return;
+  painting = at;
+  try {
+    const { postcard } = await import("./postcard.ts");
+    const blob = await postcard(stage, t.style, `${possessive(t.name)} tree`, "Leave me a gift to open at midnight on the 25th.");
+    if (!blob || slug !== at) return;
+    const res = await fetch(`/api/trees/${at}/card.jpg`, { method: "POST", headers: { "content-type": "image/jpeg", authorization: `Bearer ${key}` }, body: blob });
+    if (res.ok && tree && slug === at) { tree.card = ((await res.json()) as { card: number }).card; showPicture(); }
+  } catch { /* The link still works, with the site's own picture. */ } finally { painting = ""; }
+}
+function showPicture() {
+  const spot = document.getElementById("postcard");
+  if (spot && tree?.card) spot.replaceChildren(h("img", { src: `/api/trees/${slug}/card.jpg?v=${tree.card}`, width: 1200, height: 630, alt: "The picture people see with your link" }), h("figcaption", {}, "This picture shows up with your link."));
+}
+
 function sharePanel(planted = false) {
   mode = "letter"; // keeps live updates from replacing this panel
   const link = `${location.origin}/t/${slug}`;
@@ -382,11 +402,13 @@ function sharePanel(planted = false) {
       copier("Copy link", link, "main"),
       h("a", { class: "plain", target: "_blank", rel: "noopener", href: `https://wa.me/?text=${encodeURIComponent(text)}` }, "WhatsApp"),
       native && h("button", { class: "plain", onclick: () => void navigator.share({ text: text.replace(` ${link}`, ""), url: link }).catch(() => {}) }, "More")),
+    h("figure", { id: "postcard" }),
     h("div", { class: "note" },
       h("h3", {}, "Keep your key"),
       h("p", {}, "Only this browser can open your gifts right now. Save your private link to open them on another device, or in case you clear your history. Don't share it."),
       copier("Copy private link", `${link}#key=${keys()[slug] ?? ""}`, "plain")),
     h("button", { class: "text", onclick: () => { treePanel(); settle(); } }, "Back to my tree"));
+  showPicture();
 }
 
 // ---------- leaving a gift ----------
@@ -541,7 +563,7 @@ addEventListener("popstate", () => void route());
 addEventListener("hashchange", () => void route());
 document.querySelector(".wordmark")!.addEventListener("click", go);
 $("help").addEventListener("click", () => $<HTMLDialogElement>("how").showModal());
-$("shake").addEventListener("click", () => { stage?.shake(); world.gust(); snowfall(); tried("shake"); });
+$("snowfall").addEventListener("click", () => { stage?.shake(); world.gust(); snowfall(); tried("snowfall"); });
 for (const [id, toggle] of [["sound", toggleSound], ["music", toggleMusic]] as const) $(id).addEventListener("click", (e) => (e.currentTarget as HTMLElement).setAttribute("aria-pressed", String(toggle())));
 
 let wasOpen = false;

@@ -43,3 +43,8 @@ The deploy prints the public address. There is no database to set up: each tree 
 ## Owner keys
 
 There are no accounts. Planting a tree saves a private key in that browser, and only that key opens the gifts. "Copy private link" lets the owner use another device. A lost key can't be recovered.
+
+## Link pictures
+
+The site's own picture is `public/share.jpg`. Each tree gets a personal one (`src/postcard.ts`), painted in the owner's browser the first time they are on their tree
+and stored with it. `/t/…` pages point chat apps at it, and fall back to the site's picture until it exists.

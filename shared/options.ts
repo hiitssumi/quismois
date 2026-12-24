@@ -125,6 +125,8 @@ export type TreeView = {
   name: string;
   style: TreeStyle;
   createdAt: number;
+  /** When its link picture was painted, once it has one. */
+  card?: number;
   unlockAt: number;
   now: number;
   owner: boolean;
