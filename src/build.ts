@@ -11,8 +11,70 @@ export const LIGHTS: Record<TreeStyle["lights"], string[]> = {
   ice: ["#7fd4ff", "#e6f6ff", "#6f9dff"],
 };
 
-const std = (color: string, roughness = 0.6, metalness = 0) =>
-  new THREE.MeshStandardMaterial({ color, roughness, metalness });
+export const INK = "#2a0f2b";
+const ramp = new THREE.DataTexture(new Uint8Array([120, 120, 185, 255]), 4, 1, THREE.RedFormat);
+ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
+ramp.needsUpdate = true;
+
+/** Flat, printed-looking colour with three steps of shade. */
+export const flat = (color: string, extra: THREE.MeshToonMaterialParameters = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+
+const outlineMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  vertexShader: "attribute vec3 hull; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vec3 n = normalize(normalMatrix * hull); p.xyz += n * .0021 * -p.z * .72; gl_Position = projectionMatrix * p; }",
+  fragmentShader: "void main(){ gl_FragColor = vec4(.165, .059, .169, 1.); }",
+});
+outlineMat.userData.shared = true;
+
+/** A slightly bigger ink-coloured copy behind a shape, which reads as a drawn line. */
+function outline(geo: THREE.BufferGeometry) {
+  const p = geo.attributes.position, nn = geo.attributes.normal, sums = new Map<number, THREE.Vector3[]>();
+  const key = (i: number) => (Math.round(p.getX(i) * 1000) + 10000) * 4e8 + (Math.round(p.getY(i) * 1000) + 10000) * 2e4 + Math.round(p.getZ(i) * 1000) + 10000;
+  for (let i = 0; i < p.count; i++) {
+    const v = new THREE.Vector3().fromBufferAttribute(nn, i), k = key(i), list = sums.get(k) ?? [];
+    if (!list.some((o) => o.dot(v) > 0.98)) list.push(v);
+    sums.set(k, list);
+  }
+  const hull = new Float32Array(p.count * 3), sum = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    sum.set(0, 0, 0);
+    for (const v of sums.get(key(i))!) sum.add(v);
+    sum.normalize().toArray(hull, i * 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", p);
+  g.setAttribute("hull", new THREE.BufferAttribute(hull, 3));
+  if (geo.index) g.setIndex(geo.index);
+  const m = new THREE.Mesh(g, outlineMat);
+  m.userData.ink = true;
+  return m;
+}
+
+/** Merges a group into one mesh per material plus one outline, to keep a full tree fast. */
+export function bake(src: THREE.Object3D, ink = true) {
+  src.updateMatrixWorld(true);
+  const back = src.matrixWorld.clone().invert(), byMat = new Map<THREE.Material, THREE.BufferGeometry[]>(), all: THREE.BufferGeometry[] = [];
+  src.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    for (const name of Object.keys(g.attributes)) if (!["position", "normal", "uv", "color"].includes(name)) g.deleteAttribute(name);
+    g.applyMatrix4(back.clone().multiply(m.matrixWorld));
+    const mat = m.material as THREE.Material;
+    byMat.set(mat, [...(byMat.get(mat) ?? []), g]);
+    const bare = g.clone();
+    bare.deleteAttribute("uv");
+    bare.deleteAttribute("color");
+    all.push(outline(bare).geometry);
+  });
+  const out = new THREE.Group();
+  for (const [mat, list] of byMat) out.add(new THREE.Mesh(mergeGeometries(list), mat));
+  shadowed(out);
+  if (ink) { const m = new THREE.Mesh(mergeGeometries(all), outlineMat); m.userData.ink = true; out.add(m); }
+  return out;
+}
+
+const std = (color: string, _roughness = 0.6, _metalness = 0) => flat(color);
 
 function shadowed<T extends THREE.Object3D>(o: T): T {
   o.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true; } });
@@ -73,9 +135,9 @@ const TOP = 5.0, BOTTOM = 0.55, WIDE = 1.32;
 
 function foliage(style: TreeStyle): THREE.Mesh {
   const base = new THREE.Color(hexOf(TREE.color, style.color));
-  const tip = base.clone().lerp(new THREE.Color("#ffffff"), style.color === "snow" ? 0.6 : 0.045);
-  const deep = base.clone().multiplyScalar(0.5);
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72 });
+  const tip = base.clone().lerp(new THREE.Color("#ffffff"), style.color === "snow" ? 0.4 : 0.02);
+  const deep = base.clone().lerp(new THREE.Color(style.color === "snow" ? "#c98ab8" : "#5a1050"), 0.5);
+  const mat = flat("#ffffff", { vertexColors: true });
   let geo: THREE.BufferGeometry;
 
   const paint = (g: THREE.BufferGeometry, at: (i: number) => number) => {
@@ -85,7 +147,30 @@ function foliage(style: TreeStyle): THREE.Mesh {
     return g;
   };
 
-  if (style.shape === "tiered") {
+  if (style.shape === "feather") {
+    // Hundreds of painted fronds, sweeping down and out with the tips flicked up.
+    const parts: THREE.BufferGeometry[] = [], up = new THREE.Vector3(0, 1, 0), count = 330;
+    for (let i = 0; i < count; i++) {
+      const t = 1 - Math.sqrt(1 - i / count), a = i * 2.39996, jitter = Math.sin(i * 91.7) * 0.5 + 0.5;
+      const len = (0.3 + 0.55 * (1 - t)) * (0.8 + jitter * 0.4), r = WIDE * (1 - t) * 0.62;
+      const g = new THREE.ConeGeometry(0.19 * (1.2 - t * 0.6), len, 8, 4);
+      g.scale(1, 1, 0.42);
+      g.translate(0, len * 0.42, 0);
+      const p = g.attributes.position;
+      for (let v = 0; v < p.count; v++) { const k = Math.max(0, p.getY(v) / len); p.setZ(v, p.getZ(v) + k * k * len * 0.32); }
+      g.computeVertexNormals();
+      paint(g, (v) => (p.getY(v) / len) * 0.6 + 0.35 + jitter * 0.3);
+      const dir = new THREE.Vector3(Math.cos(a), -0.42 + t * 0.7 + (jitter - 0.5) * 0.25, Math.sin(a)).normalize();
+      const side = new THREE.Vector3().crossVectors(up, dir).normalize();
+      g.applyMatrix4(new THREE.Matrix4().makeBasis(side, dir, new THREE.Vector3().crossVectors(side, dir)));
+      g.translate(Math.cos(a) * r, BOTTOM + 0.3 + t * (TOP - BOTTOM - 0.45), Math.sin(a) * r);
+      parts.push(g);
+    }
+    const core = new THREE.ConeGeometry(WIDE * 0.72, TOP - BOTTOM - 0.3, 20);
+    core.translate(0, (TOP + BOTTOM) / 2 + 0.05, 0);
+    parts.push(paint(core, () => 0));
+    geo = mergeGeometries(parts);
+  } else if (style.shape === "tiered") {
     const parts: THREE.BufferGeometry[] = [];
     const tiers = 6;
     for (let i = 0; i < tiers; i++) {
@@ -113,7 +198,7 @@ function foliage(style: TreeStyle): THREE.Mesh {
     for (let i = 0; i < 150; i++) {
       const t = 1 - Math.sqrt(1 - i / 150), a = i * 2.39996;
       const size = 0.42 * (1 - t) + 0.13, r = Math.max(0, WIDE * (1 - t) - size * 0.35);
-      const g = new THREE.SphereGeometry(size, 14, 10);
+      const g = new THREE.SphereGeometry(size, 12, 8);
       paint(g, (v) => (g.attributes.position.getY(v) / size) * 0.45 + 0.45);
       g.translate(Math.cos(a) * r, BOTTOM + 0.3 + t * (TOP - BOTTOM - 0.35), Math.sin(a) * r);
       parts.push(g);
@@ -148,12 +233,24 @@ function foliage(style: TreeStyle): THREE.Mesh {
   return new THREE.Mesh(geo, mat);
 }
 
+const BAUBLES = [["#2f8fdc", "#a8ead0"], ["#f2562e", "#ffd23f"], ["#e61e8c", "#ffd1e6"], ["#ffd23f", "#f2562e"], ["#6b5fd0", "#ff8cc3"]];
+function stripes(i: number) {
+  const [a, b] = BAUBLES[i % 5], c = document.createElement("canvas"), g = c.getContext("2d")!;
+  c.width = c.height = 64;
+  g.fillStyle = a; g.fillRect(0, 0, 64, 64);
+  g.fillStyle = b;
+  if (i % 3) for (const y of [16, 29, 42]) { g.beginPath(); for (let x = 0; x <= 64; x += 4) g.lineTo(x, y + (i % 2 ? Math.sin(x * 0.59) * 3 : 0)); for (let x = 64; x >= 0; x -= 4) g.lineTo(x, y + 6 + (i % 2 ? Math.sin(x * 0.59) * 3 : 0)); g.fill(); }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  return flat("#ffffff", { map });
+}
+
 function ornament(kind: TreeStyle["ornament"], i: number): THREE.Object3D {
-  const palette = ["#d3283c", "#e6b04a", "#fff1dc", "#f29ab4"];
+  const palette = ["#e8194f", "#ffd23f", "#fff3d6", "#5aa9ee", "#ff8cc3"];
   const color = palette[i % palette.length];
   if (kind === "baubles") {
     const g = new THREE.Group();
-    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.125, 20, 16), std(color, 0.18, 0.45)));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(i % 4 === 1 ? 0.1 : 0.14, 20, 16), stripes(i)));
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.05, 10), std("#d9b15c", 0.3, 0.9));
     cap.position.y = 0.13;
     g.add(cap);
@@ -171,40 +268,92 @@ function ornament(kind: TreeStyle["ornament"], i: number): THREE.Object3D {
     ((seg / 48) * 7 + side) % 1 > 0.5 ? red.toArray(colors, v * 3) : white.toArray(colors, v * 3);
   }
   g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-  return new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 }));
+  return new THREE.Mesh(g, flat("#ffffff", { vertexColors: true }));
 }
 
 function topper(kind: TreeStyle["topper"]) {
-  const mat = new THREE.MeshStandardMaterial({ color: "#eeb74b", roughness: 0.28, metalness: 0.55, emissive: "#ffb52e", emissiveIntensity: 0 });
+  const mat = flat("#ffd23f", { emissive: "#ff9d2e", emissiveIntensity: 0 });
   let o: THREE.Object3D;
   if (kind === "star") o = new THREE.Mesh(extrude(starShape(0.34, 0.16), 0.08, 0.05), mat);
-  else if (kind === "heart") { mat.color.set("#e0354b"); mat.emissive.set("#ff4a5e"); mat.metalness = 0.1; o = new THREE.Mesh(extrude(heartShape(0.28), 0.1, 0.05), mat); }
+  else if (kind === "heart") { mat.color.set("#e0354b"); mat.emissive.set("#ff4a5e"); o = new THREE.Mesh(extrude(heartShape(0.28), 0.1, 0.05), mat); }
   else if (kind === "moon") {
     const s = new THREE.Shape();
     s.absarc(0, 0, 0.33, Math.PI * 0.32, Math.PI * 1.68, false);
     s.absarc(0.17, 0, 0.275, Math.PI * 1.58, Math.PI * 0.42, true);
     o = new THREE.Mesh(extrude(s, 0.08, 0.035), mat);
     o.rotation.z = 0.35;
-  } else { mat.color.set("#d3283c"); mat.emissive.set("#ff3b4e"); mat.metalness = 0.05; mat.roughness = 0.5; o = bowMesh(0.75, mat); }
+  } else { mat.color.set("#d3283c"); mat.emissive.set("#ff3b4e"); o = bowMesh(0.75, mat); }
+  o.position.y = TOP + 0.24;
   const g = new THREE.Group();
   g.add(o);
-  g.position.y = TOP + 0.24;
   return { group: g, mat };
 }
 
 export type TreeBuild = {
   group: THREE.Group;
   bulbs: { position: THREE.Vector3; color: THREE.Color }[];
-  topperMat: THREE.MeshStandardMaterial;
+  topperMat: THREE.MeshToonMaterial;
+  candles: { group: THREE.Group; flame: THREE.Group; halo: THREE.Sprite }[];
 };
+
+function trunkAndLeaves(leaves: THREE.Mesh) {
+  const g = new THREE.Group();
+  g.add(leaves, outline(leaves.geometry));
+  return g;
+}
+
+let haloMap: THREE.CanvasTexture | undefined;
+/** The scribbled glow of a painted candle: an orange smudge, a yellow disc and ink rays. */
+function haloTexture() {
+  if (haloMap) return haloMap;
+  const c = document.createElement("canvas"), g = c.getContext("2d")!;
+  c.width = c.height = 256;
+  g.translate(128, 128);
+  g.lineCap = "round";
+  const scribble = (color: string, r0: number, r1: number, count: number, width: number, alpha: number) => {
+    g.strokeStyle = color; g.lineWidth = width; g.globalAlpha = alpha;
+    for (let i = 0; i < count; i++) { const a = Math.random() * 7, r = r0 + Math.random() * (r1 - r0); g.beginPath(); g.arc(0, 0, r, a, a + 0.5 + Math.random()); g.stroke(); }
+  };
+  scribble("#ff9d2e", 78, 116, 110, 7, 0.5);
+  g.globalAlpha = 0.95; g.fillStyle = "#ffe53b";
+  g.beginPath(); g.arc(0, 0, 80, 0, 7); g.fill();
+  scribble("#fff27a", 10, 80, 90, 6, 0.5);
+  g.globalAlpha = 0.85; g.strokeStyle = "#a8501a"; g.lineWidth = 2.4;
+  for (let i = 0; i < 34; i++) { const a = (i / 34) * Math.PI * 2, r = 62 + (i % 3) * 9; g.beginPath(); g.moveTo(Math.cos(a) * 30, Math.sin(a) * 30); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); g.stroke(); }
+  haloMap = new THREE.CanvasTexture(c);
+  haloMap.colorSpace = THREE.SRGBColorSpace;
+  return haloMap;
+}
+
+function candle(tint: THREE.Color) {
+  const group = new THREE.Group(), stick = new THREE.Group(), flame = new THREE.Group(), h = 0.46;
+  const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, h, 12), flat("#3f7fe0"));
+  wax.position.y = h / 2;
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.05, 14), flat("#ffd23f"));
+  stick.add(wax, cup);
+  group.add(bake(stick));
+  const tongue = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.04, 0.03], [0.045, 0.07], [0.02, 0.13], [0, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 12), new THREE.MeshBasicMaterial({ color: "#f2562e" }));
+  flame.add(tongue);
+  flame.position.y = h;
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: tint.clone().lerp(new THREE.Color("#ffffff"), 0.45), transparent: true, depthWrite: false }));
+  halo.position.y = h + 0.12;
+  halo.renderOrder = 2;
+  tongue.renderOrder = 3;
+  group.add(halo, flame);
+  flame.visible = halo.visible = false;
+  return { group, flame, halo };
+}
 
 export function buildTree(style: TreeStyle): TreeBuild {
   const group = new THREE.Group();
   const leaves = foliage(style);
-  group.add(leaves);
   const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.7, 16), std("#6b4130", 0.9));
   trunk.position.y = 0.4;
-  group.add(trunk);
+  const base = new THREE.Group();
+  base.add(trunk);
+  group.add(bake(base));
+
+  group.add(trunkAndLeaves(leaves));
 
   // Drop lights and ornaments onto whatever shape the tree has.
   leaves.updateMatrixWorld(true);
@@ -223,17 +372,28 @@ export function buildTree(style: TreeStyle): TreeBuild {
     return { position: touch(climb * Math.PI * 2 * 6.5, 0.72 + climb * 3.95, 0.035), color: palette[i % palette.length] };
   });
 
+  const trim = new THREE.Group();
   for (let i = 0; i < 26; i++) {
     const t = 1 - Math.sqrt(1 - (i + 0.5) / 27), a = i * 2.39996 + 0.6;
     const o = ornament(style.ornament, i);
     o.position.copy(touch(a, 0.85 + t * 3.8, 0.07));
     o.rotation.y = Math.PI / 2 - a;
     o.scale.setScalar(1.12 - t * 0.4);
-    group.add(o);
+    trim.add(o);
   }
-  const top = topper(style.topper);
-  group.add(top.group);
-  return { group: shadowed(group), bulbs, topperMat: top.mat };
+  group.add(bake(trim));
+
+  // One candle per gift. The order winds upward from the front.
+  const candles = [[0.15, 0], [0.12, 1.05], [0.16, 2.1], [0.12, 3.14], [0.15, 4.2], [0.12, 5.2], [0.44, 0.5], [0.42, 2.05], [0.46, 3.65], [0.42, 5.2], [0.72, 1.2], [0.7, 4.3]].map(([t, a]) => {
+    const c = candle(palette[0].clone().lerp(palette[Math.floor(a * 7) % palette.length], 0.6)), angle = a + 1.1;
+    const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    c.group.position.copy(out.multiplyScalar(WIDE * (1 - t) * 1.0 + 0.12)).setY(BOTTOM + 0.15 + t * (TOP - BOTTOM));
+    group.add(c.group);
+    return c;
+  });
+  const top = topper(style.topper), crown = bake(top.group);
+  group.add(crown);
+  return { group, bulbs, topperMat: top.mat, candles };
 }
 
 // ---------- gifts ----------
@@ -242,7 +402,7 @@ const textures = new Map<string, THREE.CanvasTexture>();
 
 function inkFor(paper: string) {
   const c = new THREE.Color(paper), light = c.r * 0.3 + c.g * 0.59 + c.b * 0.11;
-  return light > 0.42 ? "#b8283a" : "#fff3df";
+  return light > 0.4 ? "#c4175c" : "#fff3d6";
 }
 
 export function paintPaper(ctx: CanvasRenderingContext2D, size: number, pattern: GiftLook["pattern"], paper: string) {
@@ -288,13 +448,27 @@ export function paintPaper(ctx: CanvasRenderingContext2D, size: number, pattern:
     }
     ctx.fill();
   });
+  if (pattern === "hearts") grid(3, (x, y) => {
+    const k = s * 0.0095;
+    ctx.beginPath(); ctx.moveTo(x, y + 9 * k);
+    ctx.bezierCurveTo(x - 4 * k, y + 4 * k, x - 11 * k, y + k, x - 10 * k, y - 5 * k);
+    ctx.bezierCurveTo(x - 9 * k, y - 11 * k, x - 2 * k, y - 11 * k, x, y - 5 * k);
+    ctx.bezierCurveTo(x + 2 * k, y - 11 * k, x + 9 * k, y - 11 * k, x + 10 * k, y - 5 * k);
+    ctx.bezierCurveTo(x + 11 * k, y + k, x + 4 * k, y + 4 * k, x, y + 9 * k); ctx.fill();
+  });
+  if (pattern === "eyes") grid(3, (x, y) => {
+    const w = s * 0.12;
+    ctx.fillStyle = "#fff3d6"; ctx.strokeStyle = INK; ctx.lineWidth = s * 0.014;
+    ctx.beginPath(); ctx.moveTo(x - w, y); ctx.quadraticCurveTo(x, y - w * 1.15, x + w, y); ctx.quadraticCurveTo(x, y + w * 1.15, x - w, y); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(x, y, w * 0.4, 0, 7); ctx.fill();
+  });
   ctx.globalAlpha = 1;
 }
 
 function paperMaterial(look: GiftLook) {
   const paper = hexOf(GIFT.paper, look.paper);
   if (look.pattern === "plain") return std(paper, 0.7);
-  if (look.pattern === "foil") return std(paper, 0.24, 0.75);
+  if (look.pattern === "foil") return new THREE.MeshStandardMaterial({ color: paper, roughness: 0.2, metalness: 0.7 });
   const key = look.pattern + paper;
   let map = textures.get(key);
   if (!map) {
@@ -306,7 +480,7 @@ function paperMaterial(look: GiftLook) {
     map.anisotropy = 4;
     textures.set(key, map);
   }
-  return new THREE.MeshStandardMaterial({ map, roughness: 0.55 });
+  return flat("#ffffff", { map });
 }
 
 export type GiftBuild = { group: THREE.Group; lid: THREE.Group; glow: THREE.Mesh; height: number };
@@ -314,6 +488,28 @@ export type GiftBuild = { group: THREE.Group; lid: THREE.Group; glow: THREE.Mesh
 const SIZES: Record<GiftLook["shape"], [number, number, number]> = {
   cube: [0.52, 0.5, 0.52], tall: [0.4, 0.74, 0.4], flat: [0.66, 0.28, 0.5], round: [0.56, 0.44, 0.56],
 };
+
+/** The drum the globe stands on. */
+export function drumTexture() {
+  const c = document.createElement("canvas"), g = c.getContext("2d")!;
+  c.width = 2048; c.height = 150;
+  g.fillStyle = "#1f8f7e"; g.fillRect(0, 0, 2048, 150);
+  g.lineWidth = 5; g.strokeStyle = INK;
+  for (const [y, h, w, color] of [[0, 46, 64, "#f2632f"], [0, 26, 64, "#ffd23f"]] as const) {
+    g.fillStyle = color; g.beginPath(); g.moveTo(0, y);
+    for (let x = 0; x < 2048; x += w) g.bezierCurveTo(x + 4, y + h * 1.5, x + w - 4, y + h * 1.5, x + w, y);
+    g.fill(); g.stroke();
+  }
+  g.fillStyle = "#a6d90f"; g.beginPath(); g.moveTo(0, 150);
+  for (let x = 0; x < 2048; x += 64) g.quadraticCurveTo(x + 32, 84, x + 64, 150);
+  g.fill(); g.stroke();
+  g.fillStyle = "#e61e8c";
+  for (let x = 0; x < 2048; x += 64) { g.beginPath(); g.arc(x, 92, 11, 0, 7); g.fill(); g.stroke(); }
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return map;
+}
 
 export function buildGift(look: GiftLook): GiftBuild {
   const [w, h, d] = SIZES[look.shape], round = look.shape === "round";
@@ -324,22 +520,21 @@ export function buildGift(look: GiftLook): GiftBuild {
   const block = (ww: number, hh: number, dd: number, m: THREE.Material) =>
     new THREE.Mesh(round && m === paper ? new THREE.CylinderGeometry(ww / 2, ww / 2, hh, 40) : new THREE.BoxGeometry(ww, hh, dd), m);
 
-  const group = new THREE.Group(), lid = new THREE.Group();
+  const group = new THREE.Group(), shell = new THREE.Group(), cap = new THREE.Group();
   const body = block(w, bodyH, d, paper);
   body.position.y = bodyH / 2;
-  group.add(body);
+  shell.add(body);
   for (const [bw, bd] of [[w + 0.015, 0.085], [0.085, d + 0.015]]) {
     const b = block(bw, bodyH, bd, ribbon);
     b.position.y = bodyH / 2 - 0.002;
-    group.add(b);
+    shell.add(b);
     const l = block(bw + 0.03, lidH + 0.012, bd, ribbon);
     l.position.y = lidH / 2;
-    lid.add(l);
+    cap.add(l);
   }
   const cover = block(w + 0.035, lidH, d + 0.035, paper);
   cover.position.y = lidH / 2;
-  lid.add(cover);
-  lid.position.y = bodyH;
+  cap.add(cover);
 
   const top = new THREE.Group();
   top.position.y = lidH;
@@ -380,16 +575,17 @@ export function buildGift(look: GiftLook): GiftBuild {
       top.add(berry);
     }
   }
-  lid.add(top);
-  group.add(lid);
+  cap.add(top);
+  const lid = bake(cap);
+  lid.position.y = bodyH;
+  group.add(bake(shell), lid);
 
   const glow = new THREE.Mesh(
     round ? new THREE.CircleGeometry(w / 2 - 0.03, 32) : new THREE.PlaneGeometry(w - 0.05, d - 0.05),
-    new THREE.MeshBasicMaterial({ color: "#ffe2a0", toneMapped: false }));
+    new THREE.MeshBasicMaterial({ color: "#ffe53b" }));
   glow.rotation.x = -Math.PI / 2;
   glow.position.y = bodyH + 0.004;
   glow.visible = false;
-  shadowed(group);
   group.add(glow);
   return { group, lid, glow, height: h };
 }

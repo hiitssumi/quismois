@@ -20,6 +20,6 @@ test("after Christmas the tree is already open; in January it waits for the next
 test("unknown zones and unknown choices are refused", () => {
   assert.throws(() => christmasMidnight(Date.now(), "Mars/Base"), RangeError);
   assert.equal(choose(TREE, { shape: "tiered" }), null);
-  const ok = { shape: "puffy", color: "pine", lights: "ice", ornament: "bows", topper: "moon" };
+  const ok = { shape: "puffy", color: "moss", lights: "ice", ornament: "bows", topper: "moon" };
   assert.deepEqual(choose(TREE, { ...ok, extra: 1 }), ok);
 });

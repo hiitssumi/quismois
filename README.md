@@ -2,12 +2,14 @@
 
 Plant a Christmas tree in a snow globe, send the link to your friends, and open the letters they leave when the 25th begins.
 
-![A lit Christmas tree in a snow globe with a full circle of gifts](public/share.jpg)
+![A pink feathered tree with twelve lit candles in a snow globe, on a rose-tiled terrace at night](public/share.jpg)
 
 - **Your tree.** Pick a shape, colour, lights, ornaments and topper.
-- **Their gifts.** Friends choose a box, paper, ribbon and topping, then write a letter on stationery in the handwriting they like.
-- **The circle.** Every gift wakes up a twelfth of the lights. Twelve gifts light the whole tree. A tree holds up to 60.
+- **Their gifts.** Friends choose a box, paper, ribbon and topping, then write a letter and choose its colours and lettering.
+- **The circle.** Every gift lights a candle. Twelve gifts light the whole tree. A tree holds up to 60.
 - **Midnight.** At 00:00 on 25 December, in the tree owner's time zone, every tree lights up and its owner can open the gifts.
+- **The card.** Each letter leaps out of its box as a 1960s dungeon card. Tap it to open it.
+- **The creatures.** Poke the deer, the stars, the winged cat and the moon.
 
 Letters stay on the server until then. Nobody can read one early, the owner included.
 

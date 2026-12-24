@@ -10,12 +10,11 @@
     "deploy": "vite build && wrangler deploy"
   },
   "dependencies": {
-    "@fontsource-variable/figtree": "^5.3.1",
-    "@fontsource/caprasimo": "^5.3.1",
-    "@fontsource/caveat": "^5.3.1",
-    "@fontsource/homemade-apple": "^5.3.1",
-    "@fontsource/shadows-into-light": "^5.3.1",
-    "@fontsource/special-elite": "^5.3.1",
+    "@fontsource/almendra": "^5.3.1",
+    "@fontsource/chelsea-market": "^5.3.1",
+    "@fontsource/fondamento": "^5.3.1",
+    "@fontsource/kavivanar": "^5.3.1",
+    "@fontsource/mystery-quest": "^5.3.1",
     "three": "^0.188.0"
   },
   "devDependencies": {

@@ -1,16 +1,18 @@
-import "@fontsource/caprasimo/latin.css";
-import "@fontsource-variable/figtree/wght.css";
-import "@fontsource/caveat/latin-600.css";
-import "@fontsource/shadows-into-light/latin.css";
-import "@fontsource/homemade-apple/latin.css";
-import "@fontsource/special-elite/latin.css";
+import "@fontsource/fondamento/latin-400-italic.css";
+import "@fontsource/kavivanar/latin-400.css";
+import "@fontsource/chelsea-market/latin-400.css";
+import "@fontsource/mystery-quest/latin-400.css";
+import "@fontsource/almendra/latin-700-italic.css";
+import "./style.css";
 import {
   FULL_CIRCLE, GIFT, hexOf, LETTER, MAX_FROM, MAX_GIFTS, MAX_MESSAGE, MAX_NAME, TREE,
   type GiftLook, type Letter, type Option, type TreeStyle, type TreeView,
 } from "../shared/options.ts";
 import { paintPaper } from "./build.ts";
+import { leapCard, letterPage } from "./card.ts";
 import { chime, toggleMusic } from "./sound.ts";
 import type { Stage } from "./stage.ts";
+import { sprinkle, World } from "./world.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const panel = $("panel"), toastEl = $("toast");
@@ -69,8 +71,7 @@ function toast(text: string) {
   toastTimer = window.setTimeout(() => toastEl.classList.remove("on"), 4200);
 }
 
-function show(kind: "open" | "sheet", ...kids: Child[]) {
-  panel.className = kind;
+function show(...kids: Child[]) {
   panel.replaceChildren(...kids.filter((c): c is Node | string => Boolean(c)));
   panel.scrollTop = 0;
 }
@@ -109,11 +110,17 @@ const any = <T extends readonly Option[]>(list: T) => list[Math.floor(Math.rando
 
 // ---------- the globe ----------
 
+const world = new World();
 let stage: Stage | undefined;
 let ready: Promise<void>;
 function loadStage() {
-  ready = Promise.all([import("./stage.ts"), document.fonts.load("60px Caprasimo").catch(() => [])]).then(([{ Stage }]) => {
+  ready = Promise.all([import("./stage.ts"), document.fonts.load("italic 60px Fondamento").catch(() => [])]).then(([{ Stage }]) => {
     stage = new Stage($<HTMLCanvasElement>("stage"));
+    stage.onNight = (k) => world.setNight(k);
+    stage.onAlign = (x, y) => world.align(x, y);
+    stage.isScenery = (x, y) => Boolean(world.at(x, y));
+    stage.onMiss = (x, y) => { const c = world.at(x, y); if (c) world.poke(c, x, y); else sprinkle(x, y, 4, 30); };
+    stage.onTree = (x, y) => { stage!.jiggle(); sprinkle(x, y, 7, 70); chime("tree"); };
     stage.focus($("focus"), true);
     stage.onPick = (i) => { if (mode === "tree" && canOpen()) void openGift(i); };
     document.body.classList.add("ready");
@@ -125,7 +132,7 @@ function loadStage() {
 
 let mode: "home" | "tree" | "gift" | "letter" = "home";
 const plan: { name: string; style: TreeStyle } = {
-  name: "", style: { shape: "tiered", color: "pine", lights: "rainbow", ornament: "baubles", topper: "star" },
+  name: "", style: { shape: "feather", color: "magenta", lights: "candle", ornament: "baubles", topper: "star" },
 };
 
 const SAMPLE: GiftLook[] = [
@@ -153,12 +160,11 @@ function home() {
   const mine = Object.keys(keys()).at(-1);
   const submit = h("button", { class: "main" }, "Plant my tree");
 
-  show("open",
+  show(
     heading("h1", "Plant a tree. See who leaves a gift."),
     h("p", { class: "lede" }, "Friends wrap presents and hide letters inside. Nobody can open them until the 25th begins."),
     mine && h("p", {}, h("a", { href: `/t/${mine}`, onclick: go }, "Go to my tree")),
     h("form", {
-      class: "card",
       onsubmit: (e: Event) => {
         e.preventDefault();
         void busy(submit, "Planting…", async () => {
@@ -223,7 +229,7 @@ async function openTree(at: string) {
   const key = location.hash.match(/^#key=([a-z0-9_]{32})$/)?.[1];
   if (key) { keepKey(at, key); history.replaceState(null, "", location.pathname); }
   slug = at; tree = undefined; lit = false; mode = "tree";
-  show("open", h("p", { class: "lede" }, "Finding the tree…"));
+  show(h("p", { class: "lede" }, "Finding the tree…"));
   try {
     const [view] = await Promise.all([call<TreeView>(`/${at}`, at), ready]);
     if (slug !== at) return;
@@ -231,7 +237,7 @@ async function openTree(at: string) {
     tree = view;
   } catch (e) {
     const gone = (e as { status?: number }).status === 404;
-    show("open",
+    show(
       heading("h1", gone ? "There's no tree here" : "The tree didn't load"),
       h("p", { class: "lede" }, gone ? "Check the link, or ask your friend to send it again." : (e as Error).message),
       h("div", { class: "actions" },
@@ -255,8 +261,8 @@ function treePanel() {
   const waiting = t.gifts.filter((g) => !g.opened).length;
   const had = panel.contains(document.activeElement) ? document.activeElement?.id : "";
   const circle = count === 0 ? "The snow is still empty."
-    : left > 0 ? `${plural(count, "gift")} so far. ${left} more to light the whole tree.`
-    : `${plural(count, "gift")}, and the tree is fully lit.`;
+    : left > 0 ? `${plural(count, "gift")} so far. ${left} more and every candle is lit.`
+    : `${plural(count, "gift")}, and every candle is lit.`;
   const actions: Child[] = [];
 
   if (t.owner) {
@@ -267,7 +273,7 @@ function treePanel() {
     actions.push(h("a", { href: "/", onclick: go }, "Plant your own tree"));
   }
 
-  show("open",
+  show(
     heading("h1", t.owner ? "Your tree" : `${possessive(t.name)} tree`),
     open
       ? h("p", { class: "lede" }, t.owner
@@ -296,9 +302,9 @@ function sharePanel(planted = false) {
   const link = `${location.origin}/t/${slug}`;
   const text = `I planted a Christmas tree. Leave me a gift to open at midnight on the 25th: ${link}`;
   const native = "share" in navigator;
-  show("sheet",
+  show(
     heading("h2", planted ? "Your tree is planted" : "Share your tree"),
-    h("p", {}, "Send this link to friends. Twelve gifts light the whole tree."),
+    h("p", {}, "Send this link to friends. Each gift lights a candle, and twelve light the whole tree."),
     h("output", { class: "link" }, link.replace(/^https?:\/\//, "")),
     h("div", { class: "actions" },
       copier("Copy link", link, "main"),
@@ -315,7 +321,7 @@ function sharePanel(planted = false) {
 
 const surprise = (): GiftLook => ({ shape: any(GIFT.shape), pattern: any(GIFT.pattern), paper: any(GIFT.paper), ribbon: any(GIFT.ribbon), topping: any(GIFT.topping) });
 let look: GiftLook = surprise();
-let letter: Letter = { stationery: "cream", hand: "caveat", from: "", message: "" };
+let letter: Letter = { stationery: "groovy", hand: "wobbly", from: "", message: "" };
 
 function wrapPanel() {
   mode = "gift";
@@ -332,7 +338,7 @@ function wrapPanel() {
     return c;
   });
   let paperRow = patterns();
-  show("sheet",
+  show(
     h("div", { class: "row" }, heading("h2", `Wrap a gift for ${name}`), h("button", { type: "button", class: "text", onclick: () => { look = surprise(); wrapPanel(); } }, "Surprise me")),
     h("form", { onsubmit: (e: Event) => { e.preventDefault(); letterPanel(); settle(); } },
       picker("Box", "shape", GIFT.shape, look.shape, (id) => { look.shape = id; stage?.setPreview(look); }),
@@ -348,8 +354,6 @@ function wrapPanel() {
         h("button", { type: "button", class: "text", onclick: () => { stage?.setPreview(null); treePanel(); settle(); } }, "Cancel"))));
 }
 
-const paperStyle = (l: { stationery: Letter["stationery"] }) => `--paper:${hexOf(LETTER.stationery, l.stationery)}`;
-
 function letterPanel() {
   mode = "gift";
   const name = tree!.name;
@@ -360,11 +364,11 @@ function letterPanel() {
     required: true, maxlength: MAX_MESSAGE, rows: 7, "aria-label": `Your letter to ${name}`, placeholder: "Write your wishes here",
     value: letter.message, oninput: (e: Event) => { letter.message = (e.target as HTMLTextAreaElement).value; count(); },
   });
-  const sheet = h("div", { class: `letter ${letter.hand}`, style: paperStyle(letter) },
-    h("p", {}, `Dear ${name},`), area,
-    h("label", {}, "From", h("input", { type: "text", maxlength: MAX_FROM, placeholder: "leave blank to stay secret", value: letter.from, oninput: (e: Event) => { letter.from = (e.target as HTMLInputElement).value; } })));
+  const from = h("label", { class: "from" }, "From", h("input", { type: "text", maxlength: MAX_FROM, placeholder: "blank stays secret", value: letter.from, oninput: (e: Event) => { letter.from = (e.target as HTMLInputElement).value; } }));
+  const sheet = letterPage(letter, h("p", {}, `Dear ${name},`), area, from);
+  const restyle = () => { sheet.className = `groovy s-${letter.stationery} h-${letter.hand}`; };
   count();
-  show("sheet",
+  show(
     heading("h2", "Write your letter"),
     h("form", {
       onsubmit: (e: Event) => {
@@ -385,8 +389,8 @@ function letterPanel() {
       },
     },
       sheet, left,
-      picker("Stationery", "stationery", LETTER.stationery, letter.stationery, (id) => { letter.stationery = id; sheet.style.cssText = paperStyle(letter); }),
-      picker("Handwriting", "hand", LETTER.hand, letter.hand, (id) => { letter.hand = id; sheet.className = `letter ${id}`; }),
+      picker("Card", "stationery", LETTER.stationery, letter.stationery, (id) => { letter.stationery = id; restyle(); }),
+      picker("Lettering", "hand", LETTER.hand, letter.hand, (id) => { letter.hand = id; restyle(); }),
       h("div", { class: "actions stick" }, send,
         h("button", { type: "button", class: "text", onclick: () => { wrapPanel(); settle(); } }, "Back to the box"))));
 }
@@ -394,7 +398,7 @@ function letterPanel() {
 function sentPanel() {
   mode = "letter";
   const name = tree!.name;
-  show("sheet",
+  show(
     heading("h2", "Your gift is under the tree"),
     h("p", {}, unlocked() ? `${name} can open it now.` : `Your letter stays sealed until ${name} opens it at midnight on the 25th.`),
     h("div", { class: "actions" },
@@ -420,13 +424,12 @@ async function openGift(i: number) {
   mode = "letter";
   try {
     const got = await call<Letter>(`/${slug}/gifts/${i}/open`, slug, {});
-    show("open", h("p", { class: "lede" }, "Untying the ribbon…"));
+    show(h("p", { class: "lede" }, "Untying the ribbon…"));
     await stage?.putBack();
     await stage?.open(i);
     chime("open");
     tree.gifts[i].opened = true;
-    readPanel(got, i);
-    settle();
+    readCard(got, i);
   } catch (e) {
     toast((e as Error).message);
     await stage?.putBack();
@@ -435,17 +438,11 @@ async function openGift(i: number) {
   opening = false;
 }
 
-function readPanel(l: Letter, i: number) {
+function readCard(l: Letter, i: number) {
   const t = tree!, waiting = t.gifts.filter((g) => !g.opened).length;
   const back = async () => { await stage?.putBack(); treePanel(); settle(); };
-  show("sheet reading" as "sheet",
-    h("article", { class: `letter ${l.hand}`, style: paperStyle(l) },
-      heading("h2", `Dear ${t.name},`),
-      h("p", { class: "body" }, l.message),
-      h("p", { class: "from" }, l.from ? `From ${l.from}` : "From someone who's keeping it a secret")),
-    h("div", { class: "actions stick" },
-      t.gifts.length > 1 && h("button", { class: "main", onclick: () => void openNext(i) }, waiting ? `Open the next gift (${waiting} left)` : "Read the next one"),
-      h("button", { class: t.gifts.length > 1 ? "text" : "main", onclick: () => void back() }, "Back to my tree")));
+  const next = t.gifts.length > 1 ? { label: waiting ? `Open the next gift (${waiting} left)` : "Read the next one", run: () => void openNext(i) } : null;
+  leapCard(l, t.name, stage?.heldPoint() ?? { x: innerWidth / 2, y: innerHeight / 2 }, next, () => void back());
 }
 
 // ---------- getting around ----------
@@ -459,6 +456,7 @@ function go(e: Event) {
 }
 
 async function route() {
+  document.querySelectorAll<HTMLDialogElement>("dialog.leap").forEach((d) => { d.close(); d.remove(); });
   await stage?.putBack();
   const at = location.pathname.match(/^\/t\/([a-z0-9_]{8})\/?$/)?.[1];
   if (at) return openTree(at);

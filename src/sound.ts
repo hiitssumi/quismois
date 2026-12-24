@@ -55,8 +55,11 @@ export function toggleMusic() {
 }
 
 /** Short effects, heard only while the music is on. */
-export function chime(kind: "gift" | "open" | "lights") {
+const EFFECTS = {
+  gift: [84, 88, 91], open: [79, 84, 88, 91, 96], lights: [60, 67, 72, 76, 79, 84, 88, 91, 96],
+  poke: [88, 95], tweet: [100, 103, 100, 105], meow: [76, 81, 79, 74], tree: [72, 79, 84],
+};
+export function chime(kind: keyof typeof EFFECTS) {
   if (!ctx) return;
-  const notes = { gift: [84, 88, 91], open: [79, 84, 88, 91, 96], lights: [60, 67, 72, 76, 79, 84, 88, 91, 96] }[kind];
-  notes.forEach((n, i) => pluck(n, ctx!.currentTime + i * 0.09, 0.2, 2.2));
+  EFFECTS[kind].forEach((n, i) => pluck(n, ctx!.currentTime + i * 0.09, 0.2, 2.2));
 }

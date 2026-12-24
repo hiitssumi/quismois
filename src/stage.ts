@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { FULL_CIRCLE, type GiftLook, type PublicGift, type TreeStyle } from "../shared/options.ts";
-import { BULBS, buildGift, buildTree, type GiftBuild, type TreeBuild } from "./build.ts";
+import { bake, BULBS, buildGift, buildTree, drumTexture, flat, INK, type GiftBuild, type TreeBuild } from "./build.ts";
 
 const R = 3.6, CENTER = new THREE.Vector3(0, 2.3, 0);
 const OUTER = 18, LAYER = FULL_CIRCLE + OUTER;
@@ -22,33 +22,15 @@ const ease = {
 
 type Placed = GiftBuild & { opened: boolean; key: string };
 
-const SKY = /* glsl */ `
-  varying vec2 vUv; uniform float uNight, uTime, uAspect;
-  float hash(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 45758.5); }
-  float ridge(float x, float s){ return sin(x*2.1+s)*.5 + sin(x*4.7+s*2.3)*.22 + sin(x*11.+s*5.)*.05; }
-  void main(){
-    vec2 uv = vUv; float x = (uv.x - .5) * uAspect;
-    vec3 top = mix(vec3(.110,.180,.400), vec3(.035,.070,.200), uNight);
-    vec3 mid = mix(vec3(.310,.300,.560), vec3(.090,.130,.320), uNight);
-    vec3 low = mix(vec3(.690,.410,.520), vec3(.200,.220,.450), uNight);
-    vec3 c = mix(low, mid, smoothstep(.26, .56, uv.y));
-    c = mix(c, top, smoothstep(.5, 1., uv.y));
-    vec2 g = vec2(x, uv.y) * 34.; vec2 id = floor(g); float h = hash(id);
-    vec2 o = vec2(hash(id + 3.), hash(id + 7.)) * .7 + .15;
-    float star = smoothstep(.085, .0, length(fract(g) - o)) * step(.86, h);
-    c += star * (.55 + .45 * sin(uTime * 1.5 + h * 80.)) * smoothstep(.4, .75, uv.y) * mix(.35, 1., uNight);
-    float far = .315 + ridge(x * 1.3, 1.) * .045, near = .235 + ridge(x * 1.1, 4.) * .035;
-    vec3 hill = mix(vec3(.400,.330,.540), vec3(.120,.150,.360), uNight);
-    vec3 snow = mix(vec3(.330,.340,.600), vec3(.150,.185,.430), uNight);
-    float aa = .0025;
-    c = mix(c, hill + (uv.y - far) * .5, smoothstep(aa, -aa, uv.y - far));
-    c = mix(c, snow * (1.08 - (near - uv.y) * 1.1), smoothstep(aa, -aa, uv.y - near));
-    c += (hash(gl_FragCoord.xy) - .5) / 200.;
-    gl_FragColor = vec4(c, 1.);
-  }`;
-
 export class Stage {
   onPick: (index: number) => void = () => {};
+  /** The tree itself was touched. */
+  onTree: (x: number, y: number) => void = () => {};
+  /** A click that hit nothing in the globe, so it belongs to the scenery. */
+  onMiss: (x: number, y: number) => void = () => {};
+  isScenery: (x: number, y: number) => boolean = () => false;
+  onNight: (k: number) => void = () => {};
+  onAlign: (centre: number, ground: number) => void = () => {};
 
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -59,22 +41,22 @@ export class Stage {
   private preview?: GiftBuild;
   private held?: { gift: Placed; index: number };
   private marks: THREE.Mesh[] = [];
-  private sky: THREE.ShaderMaterial;
   private halos: THREE.Points;
   private haloMat: THREE.ShaderMaterial;
   private bulbs: THREE.InstancedMesh;
   private flakes: THREE.Points;
   private speed = new Float32Array(0);
   private confetti?: { points: THREE.Points; v: Float32Array; age: number };
-  private warm = new THREE.PointLight("#ffbd70", 0, 14, 1.4);
-  private moon = new THREE.DirectionalLight("#cfdcff", 2.1);
-  private hemi = new THREE.HemisphereLight("#b9c8ff", "#8b6d9b", 1.5);
+  private warm = new THREE.PointLight("#ffc46b", 0, 14, 1.4);
+  private moon = new THREE.DirectionalLight("#fff4ea", 2.1);
+  private hemi = new THREE.HemisphereLight("#ffffff", "#ffb8dc", 1.5);
   private plaque: THREE.CanvasTexture;
   private focusEl: Element | null = null;
   private view = { x: 0, y: 0, d: 0 };
   private spin = 0.35;
   private stir = 0;
   private lit = false;
+  private count = -1;
   private night = 0;
   private bulbsOn = 0;
   private glow = 0;
@@ -82,25 +64,13 @@ export class Stage {
   private clock = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.42;
     pmrem.dispose();
-
-    this.sky = new THREE.ShaderMaterial({
-      uniforms: { uNight: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 } },
-      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 1., 1.); }",
-      fragmentShader: SKY, depthWrite: false, depthTest: false,
-    });
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sky);
-    quad.frustumCulled = false;
-    quad.renderOrder = -10;
-    this.scene.add(quad);
 
     this.moon.position.set(-5, 9, 7);
     this.moon.castShadow = true;
@@ -133,13 +103,18 @@ export class Stage {
           float tw = top ? .9 + .1 * sin(uTime * 1.3) : .72 + .28 * sin(uTime * 2.2 + order * 2.4);
           vC = color; vA = on * tw * mix(.38, .8, uGlow);
           vec4 mv = modelViewMatrix * vec4(position, 1.);
-          gl_PointSize = uPx * (top ? 2.7 : mix(.36, .56, uGlow)) / -mv.z;
+          gl_PointSize = uPx * (top ? 2.2 : mix(.3, fract(order * .37) > .72 ? .95 : .4, uGlow)) / -mv.z;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
         varying vec3 vC; varying float vA;
-        void main(){ float d = length(gl_PointCoord - .5) * 2.; float a = pow(max(0., 1. - d), 2.2); gl_FragColor = vec4(vC * a * vA, 1.); }`,
-      transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+        void main(){ vec2 p = abs(gl_PointCoord - .5) * 2.; float d = length(p);
+          float a = pow(max(0., 1. - d), 2.6) * .8;
+          a += max(0., 1. - p.x * 14.) * max(0., 1. - p.y) + max(0., 1. - p.y * 14.) * max(0., 1. - p.x);
+          a += max(0., 1. - abs(p.x - p.y) * 12.) * max(0., .55 - d); gl_FragColor = vec4(vC * a * vA, 1.); }`,
+      // Adds light without adding opacity, so the glow falls on the scenery behind too.
+      transparent: true, depthWrite: false, premultipliedAlpha: true,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
     this.halos = new THREE.Points(hg, this.haloMat);
     this.halos.frustumCulled = false;
@@ -154,7 +129,7 @@ export class Stage {
     this.resize();
     let last = performance.now();
     this.renderer.setAnimationLoop((t) => {
-      const dt = Math.min((t - last) / 1000, 0.05);
+      const dt = Math.min((t - last) / 1000, 0.1);
       last = t;
       this.frame(dt);
     });
@@ -182,20 +157,24 @@ export class Stage {
     col.setXYZ(BULBS, 1, 0.62, 0.22);
     pos.needsUpdate = col.needsUpdate = this.bulbs.instanceMatrix.needsUpdate = true;
     this.paintBulbs();
+    if (this.count >= 0) this.lightCandles(this.count, true);
   }
 
   writePlaque(name: string) {
     const c = this.plaque.image as HTMLCanvasElement, g = c.getContext("2d")!;
-    const grad = g.createLinearGradient(0, 0, 0, c.height);
-    grad.addColorStop(0, "#f2cc78"); grad.addColorStop(1, "#d29a3c");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, c.width, c.height);
-    g.strokeStyle = "#8f5f1f"; g.lineWidth = 5;
-    g.strokeRect(14, 14, c.width - 28, c.height - 28);
-    g.fillStyle = "#5d3510"; g.textAlign = "center"; g.textBaseline = "middle";
-    let size = 92;
-    do g.font = `${size}px Caprasimo, serif`; while (g.measureText(name).width > c.width - 90 && (size -= 4) > 28);
-    g.fillText(name, c.width / 2, c.height / 2 + 4);
+    const w = c.width, t = c.height;
+    g.clearRect(0, 0, w, t);
+    g.lineWidth = 7; g.strokeStyle = INK; g.lineJoin = "round";
+    const shape = (color: string, points: number[][]) => { g.fillStyle = color; g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fill(); g.stroke(); };
+    shape("#a8125f", [[6, 40], [120, 40], [120, 166], [6, 166], [44, 103]]);
+    shape("#a8125f", [[w - 6, 40], [w - 120, 40], [w - 120, 166], [w - 6, 166], [w - 44, 103]]);
+    shape("#ff5aa8", [[78, 10], [w - 78, 10], [w - 78, 142], [78, 142]]);
+    g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle";
+    let size = 96;
+    do g.font = `italic ${size}px Fondamento, cursive`; while (g.measureText(name).width > w - 210 && (size -= 4) > 28);
+    g.lineWidth = 2.5;
+    g.strokeText(name, w / 2, 80);
+    g.fillText(name, w / 2, 80);
     this.plaque.needsUpdate = true;
   }
 
@@ -220,16 +199,48 @@ export class Stage {
   setLight(count: number, full: boolean, instant = false) {
     const wasLit = this.lit, from = { on: this.bulbsOn, glow: this.glow, night: this.night };
     this.lit = full;
-    const to = { on: full ? BULBS : (Math.min(count, FULL_CIRCLE) / FULL_CIRCLE) * BULBS, glow: full ? 1 : 0, night: full ? 1 : (Math.min(count, FULL_CIRCLE) / FULL_CIRCLE) * 0.5 };
+    const to = { on: full ? BULBS : (Math.min(count, FULL_CIRCLE) / FULL_CIRCLE) * BULBS, glow: full ? 1 : 0, night: full ? 1 : (Math.min(count, FULL_CIRCLE) / FULL_CIRCLE) * 0.3 };
     const apply = (k: number) => {
       this.bulbsOn = from.on + (to.on - from.on) * k;
       this.glow = from.glow + (to.glow - from.glow) * k;
       this.night = from.night + (to.night - from.night) * k;
       this.paintBulbs();
+      this.onNight(this.night);
     };
+    this.count = full ? FULL_CIRCLE : count;
+    this.lightCandles(this.count, instant);
     if (instant) return void apply(1);
     if (full && !wasLit) this.stir = 1.6;
     void this.tween(full && !wasLit ? 2.6 : 0.9, ease.inOut, apply);
+  }
+
+  private lightCandles(count: number, instant: boolean) {
+    let late = 0;
+    this.tree?.candles.forEach((c, i) => {
+      const on = i < count;
+      if (on === c.flame.visible) return;
+      c.flame.visible = c.halo.visible = on;
+      if (!on) return;
+      const size = 0.86 - (i > 5 ? 0.12 : 0) - (i > 9 ? 0.1 : 0);
+      c.halo.userData.size = size;
+      if (instant) return;
+      c.halo.scale.setScalar(0.001);
+      c.halo.userData.size = 0;
+      void this.tween(0.6, ease.back, (k) => { c.halo.userData.size = size * Math.max(0.01, k); }, late++ * 0.12);
+    });
+  }
+
+  /** A happy wobble when someone touches the tree. */
+  jiggle() {
+    this.stir = Math.max(this.stir, 0.5);
+    const g = this.tree?.group;
+    if (g) void this.tween(0.8, (t) => t, (k) => { const w = Math.sin(k * 22) * (1 - k); g.rotation.z = w * 0.05; g.scale.set(1 + w * 0.03, 1 - w * 0.04, 1 + w * 0.03); });
+  }
+
+  /** Where the gift being opened is on screen, for the card to leap out of. */
+  heldPoint() {
+    const p = FRONT.clone().setY(FRONT.y + 0.8).project(this.camera);
+    return { x: ((p.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - p.y) / 2) * this.canvas.clientHeight };
   }
 
   setPreview(look: GiftLook | null) {
@@ -331,31 +342,26 @@ export class Stage {
 
   private buildStand() {
     const stand = new THREE.Group();
-    const profile = [[0, -1.42], [3.2, -1.42], [3.28, -1.36], [3.28, -1.2], [3.1, -1.12], [2.98, -0.95], [2.9, -0.3], [2.98, -0.16], [2.98, 0.0], [2.8, 0.06], [0, 0.06]]
-      .map(([x, y]) => new THREE.Vector2(x, y));
-    const enamel = new THREE.Mesh(new THREE.LatheGeometry(profile, 96), std("#a81f34", 0.32));
-    enamel.receiveShadow = true;
-    stand.add(enamel);
-    for (const y of [-0.16, -1.2]) {
-      const r = y > -0.5 ? 2.99 : 3.26;
-      const band = new THREE.Mesh(new THREE.TorusGeometry(r, 0.045, 10, 96), std("#e6b04a", 0.28, 0.8));
-      band.rotation.x = Math.PI / 2;
-      band.position.y = y;
-      stand.add(band);
-    }
+    const drum = new THREE.Group(), gold = flat("#ffd23f"), teal = flat("#1f8f7e");
+    const mesh = (g: THREE.BufferGeometry, m: THREE.Material, y: number) => { const o = new THREE.Mesh(g, m); o.position.y = y; drum.add(o); };
+    mesh(new THREE.CylinderGeometry(2.96, 2.96, 1.24, 96, 1, true), flat("#ffffff", { map: drumTexture() }), -0.7);
+    mesh(new THREE.CylinderGeometry(3.08, 3.08, 0.17, 96), gold, -0.02);
+    mesh(new THREE.CylinderGeometry(3.14, 3.2, 0.2, 96), gold, -1.36);
+    mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.1, 96), teal, -1.3);
+    stand.add(bake(drum));
     const canvas = document.createElement("canvas");
     canvas.width = 768; canvas.height = 176;
     const map = new THREE.CanvasTexture(canvas);
     map.colorSpace = THREE.SRGBColorSpace;
-    const arc = 0.86;
-    const plate = new THREE.Mesh(new THREE.CylinderGeometry(3.01, 3.07, 0.6, 32, 1, true, -arc / 2, arc),
-      new THREE.MeshStandardMaterial({ map, roughness: 0.35, metalness: 0.25 }));
-    plate.position.y = -0.66;
+    const arc = 0.98;
+    const plate = new THREE.Mesh(new THREE.CylinderGeometry(3.24, 3.24, 0.72, 32, 1, true, -arc / 2, arc),
+      new THREE.MeshBasicMaterial({ map, transparent: true }));
+    plate.position.y = -0.7;
     stand.add(plate);
     const shade = new THREE.Mesh(new THREE.CircleGeometry(5.2, 48), new THREE.ShaderMaterial({
       transparent: true, depthWrite: false,
       vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - .5) * 2.; gl_FragColor = vec4(.05, .05, .2, .55 * smoothstep(1., .5, d)); }",
+      fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - .5) * 2.; gl_FragColor = vec4(.165, .059, .169, .6 * step(d, .72)); }",
     }));
     shade.rotation.x = -Math.PI / 2;
     shade.position.y = -1.43;
@@ -366,12 +372,12 @@ export class Stage {
 
   private buildGround() {
     const pts = [[2.86, -0.02], [2.8, 0.05], [2.3, 0.09], [1.2, 0.12], [0, 0.16]].map(([x, y]) => new THREE.Vector2(x, y));
-    const snow = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(24), 64), std("#eef2ff", 0.95));
+    const snow = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(24), 64), flat("#fff6f0"));
     snow.receiveShadow = true;
     this.world.add(snow);
     // Twelve dents in the snow show where the first circle goes.
     for (let i = 0; i < FULL_CIRCLE; i++) {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 32), new THREE.MeshBasicMaterial({ color: "#6d7fc4", transparent: true, opacity: 0.6 }));
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 32), new THREE.MeshBasicMaterial({ color: "#e61e8c", transparent: true, opacity: 0.6 }));
       m.rotation.x = -Math.PI / 2;
       m.position.copy(this.slot(i).position).setY(0.125);
       this.marks.push(m);
@@ -388,11 +394,16 @@ export class Stage {
         float blob(vec3 n, vec3 d, float a, float b){ return smoothstep(a, b, dot(n, normalize(d))); }
         void main(){
           vec3 n = normalize(vN);
-          float rim = pow(1. - max(0., dot(n, normalize(vV))), 2.6);
-          float shine = blob(n, vec3(-.62, .5, .6), .955, .985) * .34 * smoothstep(-.7, -.5, n.x - n.y * .15);
-          shine += blob(n, vec3(-.42, .72, .55), .992, .997) * .5;
-          shine += blob(n, vec3(.72, -.28, .6), .97, 1.) * .12;
-          gl_FragColor = vec4(mix(vec3(.72, .82, 1.), vec3(1.), shine), clamp(rim * .62 + shine + .025, 0., .8));
+          float facing = max(0., dot(n, normalize(vV)));
+          float shine = blob(n, vec3(-.62, .5, .6), .958, .964) * step(.1, distance(n, normalize(vec3(-.5, .4, .72)))+ .0) * (1. - blob(n, vec3(-.53, .4, .74), .955, .962));
+          shine += blob(n, vec3(-.3, .78, .55), .996, .9975);
+          shine += blob(n, vec3(.72, -.2, .6), .982, .986) * (1. - blob(n, vec3(.64, -.14, .7), .972, .978));
+          shine = min(1., shine);
+          float ink = 1. - smoothstep(.115, .15, facing);
+          float band = 1. - smoothstep(.34, .37, facing);
+          vec3 c = mix(vec3(.82, .93, 1.), vec3(1.), shine);
+          float a = max(shine * .92, .05 + band * .16);
+          gl_FragColor = vec4(mix(c, vec3(.165, .059, .169), ink), max(a, ink));
         }`,
     }));
     glass.position.copy(CENTER);
@@ -417,7 +428,7 @@ export class Stage {
     grad.addColorStop(0, "#fff"); grad.addColorStop(0.45, "#ffffffdd"); grad.addColorStop(1, "#fff0");
     x.fillStyle = grad;
     x.fillRect(0, 0, 32, 32);
-    const points = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 0.1, transparent: true, depthWrite: false, toneMapped: false }));
+    const points = new THREE.Points(g, new THREE.PointsMaterial({ map: new THREE.CanvasTexture(c), size: 0.11, transparent: true, depthWrite: false, toneMapped: false }));
     points.frustumCulled = false;
     points.renderOrder = 5;
     return points;
@@ -463,14 +474,14 @@ export class Stage {
 
   private paintBulbs() {
     if (!this.tree) return;
-    const off = new THREE.Color("#2a2f4d"), c = new THREE.Color();
-    this.tree.bulbs.forEach((b, i) => this.bulbs.setColorAt(i, c.copy(off).lerp(b.color, 0.12 + 0.88 * THREE.MathUtils.clamp(this.bulbsOn - i, 0, 1))));
+    const off = new THREE.Color("#7a5a22"), c = new THREE.Color();
+    this.tree.bulbs.forEach((b, i) => this.bulbs.setColorAt(i, c.copy(off).lerp(b.color, 0.25 + 0.75 * THREE.MathUtils.clamp(this.bulbsOn - i, 0, 1))));
     this.bulbs.instanceColor!.needsUpdate = true;
   }
 
   private burst(at: THREE.Vector3) {
     const n = calm.matches ? 24 : 130, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), v = new Float32Array(n * 3);
-    const palette = ["#ffd166", "#ff5d73", "#fff4e0", "#7ee0b0", "#8ec5ff"].map((h) => new THREE.Color(h));
+    const palette = ["#ffd23f", "#e61e8c", "#fff3d6", "#8fdcb4", "#6b5fd0"].map((h) => new THREE.Color(h));
     for (let i = 0; i < n; i++) {
       at.toArray(pos, i * 3);
       palette[i % palette.length].toArray(col, i * 3);
@@ -517,7 +528,6 @@ export class Stage {
     if (!w || !h) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
-    this.sky.uniforms.uAspect.value = w / h;
     this.haloMat.uniforms.uPx.value = (h * this.renderer.getPixelRatio()) / (2 * Math.tan(THREE.MathUtils.degToRad(14)));
     this.aim(1);
   }
@@ -527,15 +537,18 @@ export class Stage {
     const box = this.focusEl?.getBoundingClientRect();
     const r = box && box.width > 40 && box.height > 40 ? box : { left: 0, top: 0, width: w, height: h };
     const spread = 2 * Math.tan(THREE.MathUtils.degToRad(14));
-    const d = Math.max(8.9 / (spread * (r.height / h)), 7.3 / (spread * (w / h) * (r.width / w)));
+    const d = Math.max(9.5 / (spread * (r.height / h)), 7.7 / (spread * (w / h) * (r.width / w)));
     if (!this.view.d) k = 1;
     this.view.x += (r.left + r.width / 2 - w / 2 - this.view.x) * k;
     this.view.y += (r.top + r.height / 2 - h / 2 - this.view.y) * k;
     this.view.d += (d - this.view.d) * k;
     const tilt = 0.26;
-    this.camera.position.set(0, 2.15 + Math.sin(tilt) * this.view.d, Math.cos(tilt) * this.view.d);
-    this.camera.lookAt(0, 2.15, 0);
+    this.camera.position.set(0, 1.85 + Math.sin(tilt) * this.view.d, Math.cos(tilt) * this.view.d);
+    this.camera.lookAt(0, 1.85, 0);
     this.camera.setViewOffset(w, h, -this.view.x, -this.view.y, w, h);
+    this.camera.updateMatrixWorld();
+    const foot = new THREE.Vector3(0, -0.75, -2.2).project(this.camera);
+    this.onAlign(w / 2 + this.view.x, ((1 - foot.y) / 2) * h);
   }
 
   private frame(dt: number) {
@@ -552,14 +565,20 @@ export class Stage {
       this.preview.group.position.y = FRONT.y + Math.sin(this.clock * 1.6) * 0.06;
     }
 
-    this.sky.uniforms.uTime.value = this.haloMat.uniforms.uTime.value = calm.matches ? 0 : this.clock;
-    this.sky.uniforms.uNight.value = this.night;
+    this.haloMat.uniforms.uTime.value = calm.matches ? 0 : this.clock;
     this.haloMat.uniforms.uOn.value = this.bulbsOn;
     this.haloMat.uniforms.uGlow.value = this.glow;
-    this.warm.intensity = 3 * (this.bulbsOn / BULBS) + 17 * this.glow;
-    this.moon.intensity = 2.1 - 1.0 * this.night;
-    this.hemi.intensity = 1.5 - 0.7 * this.night;
-    if (this.tree) this.tree.topperMat.emissiveIntensity = this.glow * 1.1;
+    this.warm.intensity = 2 * (this.bulbsOn / BULBS) + 3 * this.glow;
+    this.moon.intensity = 2.1 - 0.35 * this.night;
+    this.hemi.intensity = 1.5 - 0.3 * this.night;
+    if (this.tree) this.tree.topperMat.emissiveIntensity = this.glow * 0.5;
+    this.tree?.candles.forEach((c, i) => {
+      if (!c.flame.visible) return;
+      const f = calm.matches ? 0 : Math.sin(this.clock * 9 + i * 2) * 0.5 + Math.sin(this.clock * 13 + i) * 0.5;
+      c.flame.scale.set(1 - f * 0.08, 1 + f * 0.14, 1);
+      c.halo.scale.setScalar((c.halo.userData.size as number) * (1 + f * 0.035));
+      c.halo.material.rotation = Math.sin(this.clock * 0.6 + i) * 0.2;
+    });
     const next = this.marks[this.gifts.length];
     if (next) (next.material as THREE.MeshBasicMaterial).opacity = 0.65 + 0.35 * Math.sin(this.clock * 3);
 
@@ -620,6 +639,8 @@ export class Stage {
       if (this.dragging && moved < 6 && e.type === "pointerup") {
         const i = this.pick(e);
         if (i >= 0) this.onPick(i);
+        else if (this.tree && this.ray.intersectObject(this.tree.group, true).some((hit) => !(hit.object as THREE.Sprite).isSprite)) this.onTree(e.clientX, e.clientY);
+        else this.onMiss(e.clientX, e.clientY);
       }
       this.dragging = false;
     };
@@ -628,7 +649,7 @@ export class Stage {
   }
 
   private hover(e: PointerEvent) {
-    if (e.pointerType === "mouse") this.canvas.style.cursor = this.pick(e) >= 0 ? "pointer" : "grab";
+    if (e.pointerType === "mouse") this.canvas.style.cursor = this.pick(e) >= 0 || this.isScenery(e.clientX, e.clientY) ? "pointer" : "grab";
   }
 
   private ray = new THREE.Raycaster();
@@ -646,7 +667,6 @@ export class Stage {
   }
 }
 
-const std = (color: string, roughness: number, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
 
 function lidRest(g: GiftBuild) { return g.glow.position.y - 0.004; }
 
@@ -654,6 +674,6 @@ function dispose(o: THREE.Object3D) {
   o.traverse((c) => {
     const m = c as THREE.Mesh;
     m.geometry?.dispose();
-    if (m.material) for (const mat of [m.material].flat()) mat.dispose(); // paper textures are shared, so they stay
+    if (m.material) for (const mat of [m.material].flat()) if (!mat.userData.shared) mat.dispose(); // paper textures are shared, so they stay
   });
 }
