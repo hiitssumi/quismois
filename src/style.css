@@ -70,8 +70,8 @@ button { cursor: pointer; }
 .step { visibility: hidden; animation: step var(--gait, 0.68s) steps(1) infinite; animation-delay: calc(var(--gait, 0.68s) * (var(--s) / 8 - 1)); }
 @keyframes step { 0% { visibility: visible; } 12.5%, 100% { visibility: hidden; } }
 .hoof { animation: canter 1.1s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -0.27s); }
-.wave { transform-origin: 118px 54px; animation: hello 0.5s steps(5) infinite alternate; }
-@keyframes hello { from { transform: rotate(-9deg); } to { transform: rotate(13deg); } }
+.sway { transform-origin: 162px 60px; animation: tilt 2.6s ease-in-out infinite alternate; }
+@keyframes tilt { from { transform: rotate(-2.5deg); } to { transform: rotate(3deg); } }
 .sleigh .step { --gait: 0.9s; }
 .dust { animation: glint 1.4s steps(5) infinite alternate; }
 @keyframes glint { from { opacity: 0.55; } to { opacity: 1; } }

@@ -1,5 +1,5 @@
 // The little cast that lives in the painting, and the chalk drawn round its edges.
-import { bone, gallop, INK, leg, stag, svg } from "./art.ts";
+import { bone, burst, gallop, INK, leg, stag, svg } from "./art.ts";
 
 type Pt = [number, number, number];
 import { beast, eye } from "./paper.ts";
@@ -14,20 +14,31 @@ const cut = (x: number, y: number, r: number, turn: number) => { let d = ""; for
 /** Santa on his rounds: a scrolled red sleigh with a lantern at the back, and eight reindeer climbing away in pairs. */
 export const sleigh = (() => {
   const GOLD = "#f0bd4a", r = seeded(77), line = (d: string, c: string, w: number, more = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+  const fluff = (...of: Parameters<typeof pelt>) => { const [coat, hair] = pelt(...of); return `<path fill="#fbfaf5" d="${coat}"/>${line(hair, "#a9b6cc", 1.1)}`; };
+  const embroider = (at: number[][]) => at.map(([x, y, d]) => line(burst(x, y, d, 8), "#f3f7ff", 1.5) + line(burst(x, y, d * 0.55, 4), "#7fb4ff", 1.7) + `<circle cx="${x}" cy="${y}" r="${n(d * 0.2)}" fill="${GOLD}"/>`).join("");
+  // A gilded star with one bright and one shaded face to every point.
+  const staffStar = (x: number, y: number, d: number) => { let lit = "", dark = ""; const at = (a: number, q: number) => `${n(x + Math.sin(a) * q)} ${n(y - Math.cos(a) * q)}`; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, q = i % 2 ? d * 0.68 : d; lit += `M${n(x)} ${n(y)}L${at(a - 0.39, d * 0.36)}L${at(a, q)}Z`; dark += `M${n(x)} ${n(y)}L${at(a, q)}L${at(a + 0.39, d * 0.36)}Z`; } return `<path fill="#ffe9a6" d="${lit}"/><path fill="#c08a26" d="${dark}"/>`; };
   const sled = `<circle cx="-10" cy="62" r="46" fill="url(#lamp)"/>${line("M18 44C6 34-8 36-10 48", "#2a1a24", 3)}<path fill="#2a1a24" d="M-19 52L-10 44L-1 52V76H-19Z"/><path fill="#ffe58a" d="M-15 55H-5V72H-15Z"/>
-    <path fill="#f6ecd6" d="M20 22C16-8 38-18 42-2L35 0C33-8 25-2 28 20Z"/>${line("M20 12L28 7M21-1L29 0M31-9L33-3", "#c8321f", 3.5)}
-    <path fill="#5b3a78" d="M26 80C4 46 14 20 36 16L30 4Q42 11 54 3L50 15C74 24 78 60 66 90Z"/>${line("M33 17Q42 21 52 16", GOLD, 3)}${line("M26 36Q20 52 28 68M48 28Q56 46 52 64", "#7d5a9c", 2)}<path fill="#d79a55" d="M30 36L44 33L47 47L33 50Z"/>${line("M33 34v4M39 33v4M36 47v4M42 46v4", CREAM, 1.5)}
-    <g class="hoof">${gallop((p) => { const w = p * Math.PI * 2, y = (k: number, a: number) => Math.sin(w - k) * a, scarf: Pt[] = [[90, 38, 7], [66, 40 + y(0.6, 2), 6], [40, 34 + y(1.4, 5), 6], [12, 40 + y(2.2, 8), 5.5]], tip: Pt = [16, -46 + y(2.6, 11), 4];
-      return `<path fill="#2f7d55" d="${bone(scarf)}"/>${line(`M${scarf.map(([x, q]) => `${x} ${n(q)}`).join("L")}`, CREAM, 11, 'stroke-dasharray="4 9" style="stroke-linecap:butt"')}<path fill="#d8342a" d="${bone([[101, -4, 18], [96, -28, 14], [76, -47 + y(0.8, 2), 10], [46, -48 + y(1.7, 6), 6.5], tip])}"/><path fill="${CREAM}" d="${[[96, -22, 0], [80, -40, 0.8], [60, -46, 1.4]].map(([x, q, k]) => cut(x, q + y(k, k * 3), 5, k)).join("")}"/><path fill="${GOLD}" d="${cross4(tip[0], tip[1], 17)}"/><circle cx="${tip[0]}" cy="${n(tip[1])}" r="7" fill="${GOLD}"/>`; })}
-    <g class="wave"><path fill="#b92a22" d="${bone([[118, 56, 9], [148, 46, 8], [163, 24, 7]])}"/>${line("M156 20L171 24", CREAM, 7)}<path fill="#2f7d55" d="M157 13C153-3 161-11 168-9C177-8 177 5 173 15ZM158 9C149 7 147 0 152-2C157-2 160 2 162 7Z"/></g>
-    <path fill="#d8342a" d="M62 98C52 58 72 30 100 32C130 34 140 66 132 100Z"/><path fill="${CREAM}" d="${[[72, 62], [82, 82], [70, 86]].map(([x, q]) => cut(x, q, 5, x)).join("")}"/>
-    <circle cx="102" cy="12" r="18" fill="#f5b893"/><path fill="${CREAM}" d="M84 4C74 18 72 42 86 56C92 72 112 76 120 66C134 70 144 56 136 46C146 38 138 24 126 28C118 20 108 26 100 22C92 20 86 14 84 4Z"/>
-    ${line("M96 34C88 38 90 48 98 47C104 45 102 38 97 40M116 40C108 42 108 53 116 54C124 54 124 45 117 46M102 58C98 62 102 68 108 66M130 36C125 36 124 42 129 43M84 26C81 32 83 38 87 40", "#b9ab92", 2.2)}
-    <path fill="#fffaf0" d="${bone([[116, 22, 6.5], [129, 27, 5.5], [140, 20, 3.4], [139, 11, 1]])}${bone([[114, 23, 6], [102, 29, 4.6], [92, 24, 2.6], [92, 17, 0.8]])}"/>
-    <circle cx="110" cy="16" r="5.5" fill="#e8604f" opacity=".45"/><circle cx="121" cy="13" r="7.5" fill="#e8604f"/><circle cx="123" cy="10.5" r="2" fill="#fbd3c4"/>${line("M105 7Q109 1 114 6", "#2a1a24", 2.6)}${line("M103 0Q109-6 116-1", "#fffaf0", 3.6)}${line("M83 4Q101-9 119-3", CREAM, 10)}
-    <path fill="#c02c23" d="${bone([[84, 62, 11], [106, 80, 10], [134, 68, 7.5]])}"/>${line("M134 61L139 74", CREAM, 7)}<circle cx="147" cy="65" r="7" fill="#2f7d55"/></g>
+    <path fill="url(#sack)" d="M24 84C0 48 12 16 38 12L33-1Q45 6 58-2L53 11C78 20 84 60 70 92Z"/>${line("M36 12Q45 17 55 11", GOLD, 3.4)}${line("M30 30Q20 50 28 72M56 26Q64 46 60 66", "#4a3a1c", 1.8)}<path fill="#f6ecd6" d="${[[42, 28], [28, 44], [48, 48], [34, 64], [58, 62]].map(([x, q]) => cut(x, q, 5, x)).join("")}"/>
+    <g class="sway"><path d="M149 98L175-34" stroke="#8a6424" stroke-width="5.5" stroke-linecap="round"/><path d="M148 98L174-34" stroke="${GOLD}" stroke-width="2" stroke-linecap="round"/><circle cx="173" cy="-14" r="5" fill="${GOLD}"/><circle cx="170" cy="8" r="4" fill="${GOLD}"/>
+      <circle cx="177" cy="-52" r="34" fill="url(#lamp)"/>${staffStar(177, -52, 21)}
+      ${gallop((q) => { const w = q * Math.PI * 2, y = (k: number, a: number) => Math.sin(w - k) * a; return ([["#c3261f", 0, 0], ["#e9a23a", 7, 1.2], ["#6d4a9c", 13, 2.4]] as [string, number, number][]).map(([c, d, o]) => `<path fill="${c}" d="${bone([[172, -18 + d * 0.3, 2.4], [152, -22 + d + y(0.6 + o, 4), 2.6], [136, -26 + d + y(1.6 + o, 5), 2.2], [124 + d * 0.5, -38 + d + y(2.6 + o, 7), 0.6]])}"/>`).join(""); })}</g>
+    ${fluff([[90, -10, 7], [83, 8, 8], [76, 26, 1.5]], 1, 8, 21, 0, 16)}
+    <path fill="url(#robe)" d="${bone([[118, 40, 11], [142, 46, 11], [156, 34, 9]])}"/>${embroider([[136, 42, 6]])}
+    <path fill="url(#robe)" d="M58 102C54 74 62 42 78 28C92 18 114 20 124 32C138 48 142 76 140 102Z"/>${line("M72 58Q64 78 66 98M132 60Q136 78 134 96", "#7a0f18", 2.4)}${embroider([[74, 76, 9], [88, 94, 6], [130, 88, 7], [68, 92, 4]])}
+    <path fill="#a5161f" d="M74 32C86 20 116 20 128 34L139 56C114 68 84 68 62 57Z"/>${line("M67 51C88 60 114 60 135 50", "#23408f", 7)}<path fill="#f3f7ff" d="${[70, 80, 90, 101, 112, 122, 131].map((x, k) => { const q = [52, 55, 57, 57.5, 57, 55, 52][k]; return `M${x - 3.6} ${q}L${x} ${q - 3.4}L${x + 3.6} ${q}L${x} ${q + 3.4}Z`; }).join("")}"/>${line("M68 46C88 55 114 55 133 45", GOLD, 1.4)}
+    ${fluff([[61, 59, 4], [82, 67, 5], [101, 69, 5], [120, 67, 5], [141, 57, 4]], 1, 5, 22, 0, 20)}
+    ${fluff([[78, 34, 7], [88, 24, 8], [102, 22, 8], [118, 25, 8], [127, 36, 6]], 1, 5, 23, 0, 24)}
+    ${fluff([[153, 44, 5], [160, 34, 6], [156, 24, 5]], 1, 4, 24, 0, 8)}<path fill="#5a3420" d="M160 24C167 18 176 21 176 29C177 37 170 42 163 40C158 36 157 29 160 24ZM163 22C160 16 166 13 170 18L172 25Z"/>
+    <path fill="#eab08c" d="M90-16H113C114-12 115-9 119-5C121-2 118 0 115 0C116 3 115 6 113 9L100 14L90 8Z"/><path fill="#d2694f" opacity=".5" d="M101-3C106-6 111-4 112 0C108 4 102 3 101-3Z"/><path fill="#c98566" d="M113-9L119-4C120-1 117 0 114-1Z"/>
+    ${line("M106-8Q110-10 113-8", "#2a1a24", 1.8)}${line("M107-5Q110-4 112-6", "#a86a50", 1)}${line("M102-11Q108-15 115-11", "#fbfaf5", 3.4)}
+    ${gallop((q) => { const w = q * Math.PI * 2, y = (k: number, a: number) => Math.sin(w - k) * a; return fluff([[98, 2, 6], [105, 18, 13], [109, 40, 14], [112 + y(1, 2), 62, 11], [116 + y(2, 4), 84, 5], [121 + y(2.6, 6), 97, 0.6]], 1, 10, 25, w, 46) + fluff([[113, 2, 3.6], [119, 11, 4], [120 + y(1, 1.5), 24, 3], [116 + y(1.6, 2), 36, 0.6]], 1, 4, 26, w, 7); })}
+    <path fill="#b41a24" d="M87-20C86-40 91-56 82-72C101-68 114-44 117-20Z"/>${line("M92-46Q99-49 107-44", "#23408f", 4)}${line("M91-41Q100-44 110-39M91-51Q97-54 103-50", GOLD, 1.4)}${embroider([[101, -31, 5]])}
+    <path fill="${GOLD}" d="M84-22L85-34L91-26L95-37L101-27L108-37L111-26L118-33L118-20Z"/><g fill="#3b6fd0"><circle cx="95" cy="-25" r="2"/><circle cx="108" cy="-25" r="2"/></g>${staffStar(82, -73, 7)}
+    ${fluff([[84, -14, 6.5], [94, -19, 7.5], [108, -19, 7.5], [119, -14, 6]], 1, 4, 27, 0, 22)}
+    <path fill="url(#robe)" d="${bone([[78, 52, 11], [98, 82, 11.5], [126, 78, 9]])}"/>${embroider([[88, 70, 7], [108, 82, 6]])}${fluff([[126, 90, 5], [133, 78, 6.5], [128, 66, 5]], 1, 4, 28, 0, 9)}<path fill="#5a3420" d="M134 70C142 64 153 66 153 74C153 82 144 86 137 83C132 79 131 74 134 70Z"/>
     ${line("M2 148H150C184 148 194 116 172 108C158 104 150 118 162 124", "#9a6a34", 5.5)}${line("M40 146C30 134 46 128 42 116M42 146C54 136 46 128 56 118M108 146C98 134 114 128 110 116M112 146C124 136 116 128 126 116", GOLD, 3.5)}
-    <path fill="#c3261f" d="M22 34C4 26-6 46 8 54C16 56 20 50 17 45C24 88 30 120 62 120H122C152 120 168 92 156 68C148 56 132 62 132 74C134 90 118 96 98 92C74 88 60 80 52 56C46 40 36 34 22 34Z"/>
+    <path fill="#2b7058" d="M22 34C4 26-6 46 8 54C16 56 20 50 17 45C24 88 30 120 62 120H122C152 120 168 92 156 68C148 56 132 62 132 74C134 90 118 96 98 92C74 88 60 80 52 56C46 40 36 34 22 34Z"/>
     ${line("M23 37C40 38 46 44 51 58C60 82 76 90 98 94C122 97 137 90 134 74", GOLD, 3.2)}${line("M40 84C52 78 60 90 52 97C46 101 41 94 47 91M56 102C74 90 88 100 82 109C76 114 70 106 77 103M94 108C106 98 122 102 118 110M130 104C146 98 148 82 140 82C134 84 138 91 142 88", GOLD, 2.6)}`;
   // Two abreast, each pair a little higher and steeper than the one behind.
   const pairs = [[222, 128, -4], [322, 104, -10], [420, 62, -19], [506, 4, -31]], coats = [["#9a5a34", "#e2b98a"], ["#7a4630", "#c99a70"], ["#b8743f", "#efd2a2"], ["#8a4a2c", "#d6a878"], ["#e9d9bd", "#fffaf0"], ["#a4633a", "#e6c08a"], ["#80492f", "#cfa27a"], ["#c08048", "#f3d9ab"]];
@@ -38,7 +49,7 @@ export const sleigh = (() => {
   // Stardust streaming out behind, curling under and away.
   let dust = "", big = "";
   for (let i = 0; i < 190; i++) { const u = r() ** 0.8, x = 40 - u * 290, y = 214 + Math.sin(u * 5.2) * 34 + u * 10 + (r() - 0.5) * (12 + u * 46), k = (1 - u * 0.65) * (0.7 + r() * 2); dust += `M${n(x)} ${n(y)}h${n(k * 0.1)}`; if (i % 13 === 0) big += cross4(x, y - 5, 5 + r() * 6 * (1 - u)); }
-  return svg("-250 -120 870 400", `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffe88f" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd55e" stop-opacity=".4"/><stop offset="1" stop-color="#ffd55e" stop-opacity="0"/></radialGradient></defs>
+  return svg("-250 -120 870 400", `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffe88f" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd55e" stop-opacity=".4"/><stop offset="1" stop-color="#ffd55e" stop-opacity="0"/></radialGradient><linearGradient id="robe" x1="0" y1="0" x2="1" y2="0.6"><stop offset="0" stop-color="#8e1320"/><stop offset=".55" stop-color="#cf2430"/><stop offset="1" stop-color="#a5161f"/></linearGradient><linearGradient id="sack" x1="0" x2="1"><stop offset="0" stop-color="#54451f"/><stop offset="1" stop-color="#8d7434"/></linearGradient></defs>
     <g class="dust">${line(dust, "#ffeeb8", 3)}<path d="${big}" fill="#fff6d8"/></g>
     ${team(true)}${rein(true)}<g transform="translate(14 86) scale(.92)"><g class="sled-sway">${sled}</g></g>${team(false)}${rein(false)}`);
 })();
