@@ -16,9 +16,21 @@ export const HOUSES: Cottage[] = [
 /** The top of a cottage's chimney, where its smoke comes out. */
 export const chimney = (h: Cottage) => ({ x: h.x + 39 * h.k * h.flip, y: h.y - 142 * h.k });
 
-export function village(g: G, r: () => number, p: Snow, dry: Dry, night: boolean) {
+/** Drawn smaller than it is shown, which takes the hardness out of every line. */
+const SOFT = 0.86;
+/** The washes fade every colour, so each starts out richer than it ends up. */
+const RICH = 1.45;
+
+export function village(onto: G, r: () => number, p: Snow, brushes: (g: G, r: () => number) => { dry: Dry }, night: boolean) {
+  const sheet = document.createElement("canvas");
+  sheet.width = 208; sheet.height = 184;
+  const g = sheet.getContext("2d", { willReadFrequently: true })!, { dry } = brushes(g, r), { dry: lay } = brushes(onto, r);
+  g.lineCap = g.lineJoin = "round";
+  g.fillStyle = p.shade; g.fillRect(0, 0, 1, 1);
+  // Half the forest's own mist, half old rose-tinted paper.
+  const paper = night ? [150, 134, 146] : [226, 211, 214], mist = Array.from(g.getImageData(0, 0, 1, 1).data.slice(0, 3), (v, i) => v * 0.35 + paper[i] * 0.65);
   const tone = (l: number, c: number, h: number) => `oklch(${(night ? l * 0.8 : l).toFixed(3)} ${c} ${h})`;
-  const iron = tone(0.24, 0.035, 35), ice = tone(0.9, 0.03, 240), glass = night ? "#f0bd7c" : "#dcb68c";
+  const iron = tone(0.42, 0.04, 35), ice = tone(0.9, 0.03, 240), glass = night ? "#f0bd7c" : "#dcb68c";
 
   /** A flat painted shape, worked over with dry strokes that stay inside it. */
   const fill = (d: string, base: string, strokes: string[] = [], count = 12, angle = Math.PI / 2) => {
@@ -58,14 +70,14 @@ export function village(g: G, r: () => number, p: Snow, dry: Dry, night: boolean
     g.save(); g.fillStyle = glass; g.fill(path); g.clip(path);
     if (shape === "arch" && w > 7) { g.fillStyle = "#ecd3b4"; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(m, y); g.quadraticCurveTo(m + s * w * 0.1, y + h * 0.7, m + s * w * 0.42, y + h); g.lineTo(m, y + h); g.fill(); } }
     g.restore();
-    line(d, 1.9);
+    line(d, 1.5);
     line(shape === "round" ? `M${m} ${y}V${y + w}M${x} ${y + w / 2}H${x + w}` : `M${m} ${y + 1}V${y + h}M${x} ${y + h * 0.55}H${x + w}`, 1.1);
     if (shape !== "round") { g.fillStyle = p.white; g.beginPath(); g.ellipse(m, y + h + 0.6, w * 0.72, 2.3, 0, 0, 7); g.fill(); }
   };
   const steps = (x: number, w: number) => { for (let i = 0; i < 3; i++) { g.fillStyle = i % 2 ? p.shade : p.white; g.fillRect(x - w / 2 - i * 3, -6 + i * 3, w + i * 6, 3.4); } };
 
   const cottage = (c: Cottage) => {
-    const [wall, gable, trim, tile, door] = [c.wall, c.gable, c.trim, c.roof, c.door].map((v) => tone(...v)), worn = (v: Paint, by: number) => tone(v[0] + by, v[1], v[2]);
+    const [wall, gable, trim, tile, door] = [c.wall, c.gable, c.trim, c.roof, c.door].map((v) => tone(v[0], v[1] * RICH, v[2])), worn = (v: Paint, by: number) => tone(v[0] + by, v[1] * RICH, v[2]);
     fill("M30 -84L31 -134H47L49 -84Z", trim, [wall, worn(c.trim, 0.1)], 5); fill("M25 -132L26 -141H53L54 -131Z", worn(c.trim, 0.06)); drift([[25, -142], [54, -142]], 8);
     fill("M-2 0V-52H76L74 0Z", wall, [worn(c.wall, -0.08), worn(c.wall, 0.07)], 9, 1.2);
     const tiles = "M-22 -117L58 -114L87 -46L4 -45Z";
@@ -88,16 +100,37 @@ export function village(g: G, r: () => number, p: Snow, dry: Dry, night: boolean
     fill("M28 0V-24L32 -33L38 -36L44 -33L48 -24V0Z", door, [worn(c.door, -0.07)], 3); pane(33, -28, 10, 10, glass, "round"); steps(38, 20);
   };
 
-  return () => {
-    for (const c of HOUSES) {
-      g.save(); g.translate(c.x, c.y); g.scale(c.k * c.flip, c.k);
-      // Windows throw a little colour across the snow.
-      for (let i = 0; i < 22; i++) dry(-80 + r() * 140, 5 + r() * 24, 14 + r() * 30, 0.12, 4, i % 3 ? p.warm : tone(...c.gable), night ? 0.4 : 0.2, 2);
-      if (night) { const s = 170, a = g.createRadialGradient(0, -44, 0, 0, -44, s); a.addColorStop(0, "rgba(240,180,120,.11)"); a.addColorStop(1, "rgba(240,180,120,0)"); g.fillStyle = a; g.fillRect(-s, -44 - s, s * 2, s * 2); }
-      cottage(c);
-      // Snow banked up against the walls.
-      for (let i = 0; i < 24; i++) dry(-74 + r() * 130, -1 + r() * 8, 20 + r() * 28, 0, 6, i % 4 ? p.white : p.shade, 0.8, -4);
-      g.restore();
+  /** Lets a finished drawing go soft: edges creep, pigment pools and fades, and the forest's mist settles over it. */
+  const soak = () => {
+    const { width: w, height: h } = sheet, from = g.getImageData(0, 0, w, h), to = g.createImageData(w, h), a = from.data, b = to.data;
+    const grid = Array.from({ length: 1024 }, r), at = (x: number, y: number) => grid[((y & 31) << 5) | (x & 31)], ease = (t: number) => t * t * (3 - 2 * t);
+    const noise = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, sx = Math.round(x + (noise(x / 7, y / 7) - 0.5) * 3.4), sy = Math.round(y + (noise(x / 7 + 11, y / 7 + 5) - 0.5) * 3.4);
+      if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+      const j = (sy * w + sx) * 4, wash = noise(x / 19 + 3, y / 15) * 0.65 + noise(x / 6, y / 6 + 9) * 0.35, veil = 0.04 + wash * 0.4, grain = (r() - 0.5) * 9;
+      for (let k = 0; k < 3; k++) b[i + k] = a[j + k] + (mist[k] - a[j + k]) * veil + grain;
+      b[i + 3] = a[j + 3] * (0.96 - Math.max(0, wash - 0.5) * 0.55);
     }
+    g.putImageData(to, 0, 0);
   };
+
+  for (const c of HOUSES) {
+    // Windows leave a little colour on the snow.
+    for (let i = 0; i < 16; i++) lay(c.x - 70 + r() * 110, c.y + 5 + r() * 20, 14 + r() * 30, 0.08, 5, i % 3 ? p.warm : tone(...c.gable), night ? 0.28 : 0.14, 2);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, sheet.width, sheet.height);
+    g.setTransform(SOFT * c.k * c.flip, 0, 0, SOFT * c.k, sheet.width / 2, sheet.height * 0.86);
+    cottage(c);
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+    soak();
+    const w = sheet.width / SOFT, h = sheet.height / SOFT;
+    // Two damp impressions a hair apart, so no edge is quite sharp.
+    onto.imageSmoothingEnabled = true; onto.imageSmoothingQuality = "high";
+    onto.globalAlpha = 0.5; onto.drawImage(sheet, c.x - w / 2 + 1.1, c.y - h * 0.86 + 0.8, w, h);
+    onto.globalAlpha = 0.84; onto.drawImage(sheet, c.x - w / 2, c.y - h * 0.86, w, h);
+    onto.globalAlpha = 1;
+    if (night) { const s = 120 * c.k, a = onto.createRadialGradient(c.x, c.y - 34, 0, c.x, c.y - 34, s); a.addColorStop(0, "rgba(240,190,130,.12)"); a.addColorStop(1, "rgba(240,190,130,0)"); onto.fillStyle = a; onto.fillRect(c.x - s, c.y - 34 - s, s * 2, s * 2); }
+    // Snow banked up against the walls.
+    for (let i = 0; i < 24; i++) lay(c.x + (-76 + r() * 124) * c.k, c.y - 2 + r() * 8, 20 + r() * 26, 0, 6, i % 4 ? p.white : p.shade, 0.7, -4);
+  }
 }

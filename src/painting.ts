@@ -115,7 +115,7 @@ export function paintLand(t: Theme, night: boolean) {
   block(ridge(428, 16, 0.004, 1), p.shade, [p.deep, p.shade, p.snow], 260, 13, 0.02);
   for (let i = 0; i < 24; i++) fir(i * 86 + r() * 50, 446 + r() * 12, 84 + r() * 92, 0.85);
   block(ridge(474, 14, 0.0052, 3), p.snow, [p.shade, p.snow, p.white, p.deep], 420, 13, -0.03);
-  village(g, seeded(41), p, dry, night)();
+  village(g, seeded(41), p, brushes, night);
   for (const [x, y, h] of [[40, 560, 300], [230, 540, 230], [390, 566, 330], [560, 560, 236], [775, 520, 150], [1090, 514, 156], [1190, 528, 190], [1562, 560, 330], [1640, 552, 250], [1800, 566, 340], [1960, 556, 270]]) fir(x, y, h);
   for (const [x, y, h] of [[500, 574, 290], [1850, 574, 250], [1560, 582, 330], [130, 580, 330], [1720, 584, 290]]) fan(x, y, h);
   block(ridge(556, 9, 0.006, 5), p.snow, [p.white, p.snow, p.shade, p.snow], 420, 14, 0.02);
