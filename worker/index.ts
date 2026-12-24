@@ -85,7 +85,8 @@ async function api(request: Request, env: Env, path: string): Promise<Response> 
     if (Number(request.headers.get("content-length") ?? 0) > 20_000) return fail(413, "That letter is too long to send.");
     const opening = Boolean(treeMatch?.[3]);
     if (!opening) {
-      const ip = request.headers.get("cf-connecting-ip") ?? "local";
+      // Visitors who come through the Vercel address share Vercel's own address, so go by the one Vercel passes on.
+      const ip = request.headers.get("x-vercel-forwarded-for")?.split(",")[0].trim() || request.headers.get("cf-connecting-ip") || "local";
       if (!(await env.WRITE_LIMIT.limit({ key: ip })).success) return fail(429, "That's a lot at once. Wait a minute, then try again.");
       const parsed = await request.json().catch(() => null);
       if (!parsed || typeof parsed !== "object") return fail(400, "That request couldn't be read.");

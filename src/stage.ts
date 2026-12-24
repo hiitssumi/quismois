@@ -5,7 +5,7 @@ import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment
 import { FULL_CIRCLE, RINGS, type GiftLook, type PublicGift, type TreeStyle } from "../shared/options.ts";
 import { shadowWash } from "./painting.ts";
 import { themeOf } from "./theme.ts";
-import { bake, BULBS, buildGift, buildTree, drumTexture, flat, INK, type GiftBuild, type TreeBuild } from "./build.ts";
+import { bake, BULBS, LIGHTS, buildGift, buildTree, drumTexture, flat, INK, type GiftBuild, type TreeBuild } from "./build.ts";
 
 const R = 3.6, CENTER = new THREE.Vector3(0, 2.3, 0);
 /** How far out each ring of gifts sits, and how high. Each rests on the one before it. */
@@ -168,6 +168,8 @@ export class Stage {
     pos.setXYZ(BULBS, 0, 5.24, 0);
     col.setXYZ(BULBS, 1, 0.62, 0.22);
     pos.needsUpdate = col.needsUpdate = this.bulbs.instanceMatrix.needsUpdate = true;
+    // The light they throw on the tree and the snow is their colour too.
+    this.warm.color.set(LIGHTS[style.lights][0]).lerp(new THREE.Color("#ffffff"), 0.25);
     this.paintBulbs();
     if (this.count >= 0) this.lightCandles(this.count, true);
   }
@@ -487,7 +489,7 @@ export class Stage {
   private paintBulbs() {
     if (!this.tree) return;
     const off = new THREE.Color("#7a5a22"), c = new THREE.Color();
-    this.tree.bulbs.forEach((b, i) => this.bulbs.setColorAt(i, c.copy(off).lerp(b.color, 0.25 + 0.75 * THREE.MathUtils.clamp(this.bulbsOn - i, 0, 1))));
+    this.tree.bulbs.forEach((b, i) => this.bulbs.setColorAt(i, c.copy(off).lerp(b.color, 0.6 + 0.4 * THREE.MathUtils.clamp(this.bulbsOn - i, 0, 1))));
     this.bulbs.instanceColor!.needsUpdate = true;
   }
 

@@ -13,6 +13,14 @@ export const LIGHTS: Record<TreeStyle["lights"], string[]> = {
   ice: ["#7fd4ff", "#e6f6ff", "#6f9dff"],
 };
 
+/** The candles in each set of lights: the glow round them, and the flame itself. */
+const CANDLES: Record<TreeStyle["lights"], { glow: string[]; fire: string[] }> = {
+  rainbow: { glow: ["#ff6b6b", "#ffcf4d", "#5fdc93", "#5cbcff", "#ff86d3"], fire: ["#c81e34", "#e2711d", "#0f8a4a", "#1c5fd0", "#c2207f"] },
+  candle: { glow: ["#ffd75a"], fire: ["#f2562e"] },
+  candy: { glow: ["#ff5c78", "#ffe4e6", "#ff9dbb"], fire: ["#fff1e8", "#d9203f", "#c81e5a"] },
+  ice: { glow: ["#7fd4ff", "#dff3ff", "#8fb0ff"], fire: ["#1f62c9", "#3f9fe0", "#2b3fae"] },
+};
+
 export const INK = "#1b1630";
 const ramp = new THREE.DataTexture(new Uint8Array([120, 120, 185, 255]), 4, 1, THREE.RedFormat);
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
@@ -374,10 +382,13 @@ export type TreeBuild = {
   candles: { group: THREE.Group; flame: THREE.Group; halo: THREE.Sprite }[];
 };
 
-let haloMap: THREE.CanvasTexture | undefined;
-/** The scribbled glow of a painted candle: an orange smudge, a yellow disc and ink rays. */
-function haloTexture() {
-  if (haloMap) return haloMap;
+const haloMaps = new Map<string, THREE.CanvasTexture>();
+const blend = (a: string, b: string, k: number) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
+/** The scribbled glow of a painted candle in its own colour: a smudge, a bright disc and ink rays. */
+function haloTexture(light: string) {
+  const known = haloMaps.get(light);
+  if (known) return known;
+  const [smudge, disc, bright, rays] = [light, blend(light, "#ffffff", 0.22), blend(light, "#ffffff", 0.6), blend(light, "#1b1630", 0.6)];
   const c = document.createElement("canvas"), g = c.getContext("2d")!;
   c.width = c.height = 256;
   g.translate(128, 128);
@@ -386,28 +397,29 @@ function haloTexture() {
     g.strokeStyle = color; g.lineWidth = width; g.globalAlpha = alpha;
     for (let i = 0; i < count; i++) { const a = Math.random() * 7, r = r0 + Math.random() * (r1 - r0); g.beginPath(); g.arc(0, 0, r, a, a + 0.5 + Math.random()); g.stroke(); }
   };
-  scribble("#f0a43a", 78, 116, 90, 6, 0.32);
-  g.globalAlpha = 0.95; g.fillStyle = "#ffdf6b";
+  scribble(smudge, 78, 116, 90, 6, 0.32);
+  g.globalAlpha = 0.95; g.fillStyle = disc;
   g.beginPath(); g.arc(0, 0, 80, 0, 7); g.fill();
-  scribble("#fff27a", 10, 80, 90, 6, 0.5);
-  g.globalAlpha = 0.85; g.strokeStyle = "#a8501a"; g.lineWidth = 2.4;
+  scribble(bright, 10, 80, 90, 6, 0.5);
+  g.globalAlpha = 0.85; g.strokeStyle = rays; g.lineWidth = 2.4;
   for (let i = 0; i < 34; i++) { const a = (i / 34) * Math.PI * 2, r = 62 + (i % 3) * 9; g.beginPath(); g.moveTo(Math.cos(a) * 30, Math.sin(a) * 30); g.lineTo(Math.cos(a) * r, Math.sin(a) * r); g.stroke(); }
-  haloMap = new THREE.CanvasTexture(c);
-  haloMap.colorSpace = THREE.SRGBColorSpace;
-  return haloMap;
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+  haloMaps.set(light, map);
+  return map;
 }
 
-function candle(tint: THREE.Color) {
+function candle(light: string, fire: string) {
   const group = new THREE.Group(), stick = new THREE.Group(), flame = new THREE.Group(), h = 0.46;
   const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, h, 12), flat("#f8efdc"));
   wax.position.y = h / 2;
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.05, 14), flat("#ffd23f"));
   stick.add(wax, cup);
   group.add(bake(stick));
-  const tongue = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.04, 0.03], [0.045, 0.07], [0.02, 0.13], [0, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 12), new THREE.MeshBasicMaterial({ color: "#f2562e" }));
+  const tongue = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.04, 0.03], [0.045, 0.07], [0.02, 0.13], [0, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 12), new THREE.MeshBasicMaterial({ color: fire }));
   flame.add(tongue);
   flame.position.y = h;
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(), color: tint.clone().lerp(new THREE.Color("#ffffff"), 0.45), transparent: true, depthWrite: false }));
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTexture(light), transparent: true, depthWrite: false }));
   halo.position.y = h + 0.12;
   halo.renderOrder = 2;
   tongue.renderOrder = 3;
@@ -459,8 +471,8 @@ export function buildTree(style: TreeStyle): TreeBuild {
   group.add(bake(trim));
 
   // One candle per gift. The order winds upward from the front.
-  const candles = [[0.15, 0], [0.12, 1.05], [0.16, 2.1], [0.12, 3.14], [0.15, 4.2], [0.12, 5.2], [0.44, 0.5], [0.42, 2.05], [0.46, 3.65], [0.42, 5.2], [0.72, 1.2], [0.7, 4.3]].map(([t, a]) => {
-    const c = candle(palette[0].clone().lerp(palette[Math.floor(a * 7) % palette.length], 0.6)), angle = a + 1.1;
+  const candles = [[0.15, 0], [0.12, 1.05], [0.16, 2.1], [0.12, 3.14], [0.15, 4.2], [0.12, 5.2], [0.44, 0.5], [0.42, 2.05], [0.46, 3.65], [0.42, 5.2], [0.72, 1.2], [0.7, 4.3]].map(([t, a], i) => {
+    const { glow, fire } = CANDLES[style.lights], c = candle(glow[i % glow.length], fire[i % fire.length]), angle = a + 1.1;
     const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     c.group.position.copy(out.multiplyScalar(WIDE * (1 - t) * 1.0 + 0.12)).setY(BOTTOM + 0.15 + t * (TOP - BOTTOM));
     group.add(c.group);
