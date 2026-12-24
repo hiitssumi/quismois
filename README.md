@@ -35,6 +35,9 @@ npx wrangler login
 npm run deploy
 ```
 
+The site is also on Vercel at https://quismois.vercel.app, which rebuilds the pages on every push. `vercel.json` passes everything
+Vercel has no file for (saving trees, gifts and letters, and `/t/…` links) on to the Worker, so run `npm run deploy` after changing `worker/` or `shared/`.
+
 The deploy prints the public address. There is no database to set up: each tree keeps its gifts in its own Durable Object.
 
 ## Owner keys
