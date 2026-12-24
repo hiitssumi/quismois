@@ -1,18 +1,24 @@
-// The three houses across the pond: a manor with an onion-domed tower, a black chapel and a cut-paper cottage, all iced over.
+// Little cut-paper cottages across the pond, in dusty browns, blues, pinks and purples, all iced over.
 type G = CanvasRenderingContext2D;
 type Dry = (x: number, y: number, len: number, angle: number, w: number, color: string, alpha?: number, bend?: number) => void;
 type Snow = { white: string; snow: string; shade: string; dark: string; warm: string };
 
-/** Where each house stands, how big it is painted, and where its chimney or steeple ends. */
-export const HOUSES = [
-  { kind: "chapel", x: 655, y: 508, k: 0.98, top: [-28, -210] },
-  { kind: "manor", x: 1338, y: 512, k: 1.04, top: [62, -186] },
-  { kind: "cottage", x: 915, y: 496, k: 0.8, top: [36, -140] },
-] as const;
+type Paint = [l: number, c: number, h: number];
+type Cottage = { x: number; y: number; k: number; flip: 1 | -1; wall: Paint; gable: Paint; trim: Paint; roof: Paint; door: Paint; dormer?: boolean };
+
+/** Where each cottage stands, how big it is, which way it faces, and its papers. */
+export const HOUSES: Cottage[] = [
+  { x: 648, y: 507, k: 0.84, flip: 1, wall: [0.5, 0.055, 258], gable: [0.64, 0.05, 250], trim: [0.36, 0.05, 40], roof: [0.33, 0.045, 45], door: [0.42, 0.07, 330] },
+  { x: 915, y: 496, k: 0.76, flip: 1, wall: [0.43, 0.055, 42], gable: [0.68, 0.055, 12], trim: [0.38, 0.06, 28], roof: [0.31, 0.04, 330], door: [0.3, 0.04, 40] },
+  { x: 1300, y: 508, k: 0.8, flip: -1, wall: [0.44, 0.06, 312], gable: [0.6, 0.055, 305], trim: [0.34, 0.05, 45], roof: [0.36, 0.05, 48], door: [0.62, 0.06, 10], dormer: true },
+  { x: 1424, y: 520, k: 0.68, flip: 1, wall: [0.6, 0.06, 5], gable: [0.47, 0.055, 48], trim: [0.32, 0.04, 40], roof: [0.38, 0.05, 268], door: [0.34, 0.05, 290] },
+];
+/** The top of a cottage's chimney, where its smoke comes out. */
+export const chimney = (h: Cottage) => ({ x: h.x + 39 * h.k * h.flip, y: h.y - 142 * h.k });
 
 export function village(g: G, r: () => number, p: Snow, dry: Dry, night: boolean) {
   const tone = (l: number, c: number, h: number) => `oklch(${(night ? l * 0.8 : l).toFixed(3)} ${c} ${h})`;
-  const roof = tone(0.25, 0.03, 300), iron = p.dark, ice = tone(0.93, 0.03, 220), gold = "#ffcf6b", red = "#e2402c";
+  const iron = tone(0.24, 0.035, 35), ice = tone(0.9, 0.03, 240), glass = night ? "#f0bd7c" : "#dcb68c";
 
   /** A flat painted shape, worked over with dry strokes that stay inside it. */
   const fill = (d: string, base: string, strokes: string[] = [], count = 12, angle = Math.PI / 2) => {
@@ -43,30 +49,14 @@ export function village(g: G, r: () => number, p: Snow, dry: Dry, night: boolean
     g.fillStyle = p.shade; shape(1.8);
     g.fillStyle = p.white; shape(0);
   };
-  /** A finial: a pole with beads, a cross-piece and a dab of snow. */
-  const finial = (x: number, y: number, h: number, cross = false) => {
-    line(`M${x} ${y}V${y - h}`, 1.7);
-    g.fillStyle = iron;
-    for (const [u, s] of [[0.12, 2.8], [0.4, 2]]) { g.beginPath(); g.ellipse(x, y - h * u, s, s * 0.8, 0, 0, 7); g.fill(); }
-    if (cross) line(`M${x - h * 0.2} ${y - h * 0.7}H${x + h * 0.2}`, 1.7);
-    else line(`M${x - 4} ${y - h * 0.62}Q${x} ${y - h * 0.5} ${x + 4} ${y - h * 0.62}`, 1.3);
-    g.fillStyle = p.white; g.beginPath(); g.arc(x, y - h * 0.12 - 2.4, 1.7, 0, 7); g.fill();
-  };
-  /** Wrought iron along the top of a roof. */
-  const cresting = (x0: number, x1: number, y: number) => {
-    line(`M${x0} ${y}H${x1}M${x0} ${y - 3}H${x1}`, 1.1);
-    for (let x = x0; x <= x1; x += 4.4) { line(`M${x} ${y}v-6.5`, 1.1); g.fillStyle = r() < 0.55 ? p.white : iron; g.beginPath(); g.arc(x, y - 7, 1.25, 0, 7); g.fill(); }
-  };
   /** A lit window with curtains, bars and snow on its sill. */
-  const pane = (x: number, y: number, w: number, h: number, glass: string, shape: "arch" | "point" | "round" = "arch") => {
+  const pane = (x: number, y: number, w: number, h: number, glass: string, shape: "arch" | "round" = "arch") => {
     const m = x + w / 2, d = shape === "round" ? `M${x} ${y + w / 2}a${w / 2} ${w / 2} 0 1 0 ${w} 0a${w / 2} ${w / 2} 0 1 0 ${-w} 0Z`
-      : shape === "point" ? `M${x} ${y + h}V${y + h * 0.42}Q${x} ${y + h * 0.16} ${m} ${y}Q${x + w} ${y + h * 0.16} ${x + w} ${y + h * 0.42}V${y + h}Z`
       : `M${x} ${y + h}V${y + w / 2}a${w / 2} ${w / 2} 0 0 1 ${w} 0V${y + h}Z`;
-    if (night) { const s = Math.max(w, h) * 1.7, k = g.createRadialGradient(m, y + h / 2, 0, m, y + h / 2, s); k.addColorStop(0, glass === red ? "rgba(255,90,50,.2)" : "rgba(255,205,110,.24)"); k.addColorStop(1, "rgba(255,170,90,0)"); g.fillStyle = k; g.fillRect(m - s, y + h / 2 - s, s * 2, s * 2); }
+    if (night) { const s = Math.max(w, h) * 1.7, k = g.createRadialGradient(m, y + h / 2, 0, m, y + h / 2, s); k.addColorStop(0, "rgba(245,190,120,.13)"); k.addColorStop(1, "rgba(255,170,90,0)"); g.fillStyle = k; g.fillRect(m - s, y + h / 2 - s, s * 2, s * 2); }
     const path = new Path2D(d);
     g.save(); g.fillStyle = glass; g.fill(path); g.clip(path);
-    if (shape === "arch" && w > 7) { g.fillStyle = glass === red ? gold : "#fff1bd"; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(m, y); g.quadraticCurveTo(m + s * w * 0.1, y + h * 0.7, m + s * w * 0.42, y + h); g.lineTo(m, y + h); g.fill(); } }
-    if (shape === "point") for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? "#a81f24" : "#ff7a45"; g.globalAlpha = 0.5; g.fillRect(x + r() * w, y + r() * h, 3, 4); }
+    if (shape === "arch" && w > 7) { g.fillStyle = "#ecd3b4"; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(m, y); g.quadraticCurveTo(m + s * w * 0.1, y + h * 0.7, m + s * w * 0.42, y + h); g.lineTo(m, y + h); g.fill(); } }
     g.restore();
     line(d, 1.9);
     line(shape === "round" ? `M${m} ${y}V${y + w}M${x} ${y + w / 2}H${x + w}` : `M${m} ${y + 1}V${y + h}M${x} ${y + h * 0.55}H${x + w}`, 1.1);
@@ -74,94 +64,39 @@ export function village(g: G, r: () => number, p: Snow, dry: Dry, night: boolean
   };
   const steps = (x: number, w: number) => { for (let i = 0; i < 3; i++) { g.fillStyle = i % 2 ? p.shade : p.white; g.fillRect(x - w / 2 - i * 3, -6 + i * 3, w + i * 6, 3.4); } };
 
-  const manor = () => {
-    const coral = tone(0.57, 0.17, 30), amber = tone(0.72, 0.14, 74), rose = tone(0.78, 0.09, 12), cream = tone(0.9, 0.05, 85);
-    // The tower stands behind everything, a little out of true.
-    g.save(); g.translate(-36, -80); g.rotate(-0.035); g.translate(36, 80);
-    fill("M-54 -70V-186H-18V-70Z", amber, [coral, cream], 9);
-    fill("M-54 -134H-18V-126H-54Z", coral); fill("M-54 -186H-18V-179H-54Z", coral);
-    pane(-49, -172, 11, 30, red); pane(-34, -172, 11, 30, gold);
-    fill("M-57 -184C-76 -203 -58 -219 -44 -225C-39 -228 -37 -235 -36 -246C-35 -235 -33 -228 -28 -225C-14 -219 4 -203 -15 -184Z", roof, [tone(0.34, 0.04, 290)], 8);
-    drift([[-63, -206], [-55, -217], [-44, -224], [-36, -227], [-28, -224], [-17, -217]], 8);
-    cresting(-60, -12, -184); icicles(-61, -184, -11, -184, 12); finial(-36, -244, 32);
-    g.restore();
-    // Chimney of red brick.
-    fill("M56 -96L58 -168H70L71 -96Z", coral, [red, roof], 5, 0); fill("M54 -166H74V-173H54Z", rose); line("M60 -142H68M64 -148V-136", 2.4); drift([[53, -174], [75, -174]], 7);
-    // Wings under steep mansard roofs.
-    fill("M-90 0V-90H-36V0Z", coral, [tone(0.48, 0.16, 25), amber], 8); fill("M32 0V-84H88V0Z", coral, [tone(0.48, 0.16, 25), rose], 8);
-    fill("M-90 -46H-36V-41H-90ZM32 -46H88V-41H32Z", cream);
-    fill("M-102 -86Q-86 -96 -82 -130H-38L-26 -86Z", roof, [tone(0.34, 0.04, 290)], 8); fill("M22 -80L36 -122H76Q80 -90 98 -80Z", roof, [tone(0.34, 0.04, 290)], 8);
-    drift([[-94, -96], [-85, -112], [-82, -129], [-60, -131], [-38, -129]], 15); drift([[36, -121], [56, -123], [76, -121], [81, -104], [91, -88]], 15);
-    cresting(-80, -42, -132); cresting(40, 74, -124); icicles(-101, -86, -40, -86, 13); icicles(46, -80, 97, -80, 13);
-    pane(-84, -80, 11, 27, gold); pane(-68, -80, 11, 27, red); pane(72, -76, 11, 26, gold);
-    // The tall middle gable, sweeping up to a point.
-    fill("M-32 0V-98L2 -172L36 -98V0Z", rose, [cream, tone(0.7, 0.13, 10)], 12);
-    fill("M-20 -92H24V-86H-20Z", amber); pane(-5, -146, 14, 44, red); pane(-20, -112, 10, 22, gold); pane(14, -112, 10, 22, gold);
-    fill("M2 -212C-6 -160 -24 -118 -50 -92L-38 -84C-18 -106 -4 -138 2 -172C8 -138 22 -106 42 -84L54 -92C28 -118 10 -160 2 -212Z", roof);
-    drift([[-47, -93], [-28, -115], [-12, -148], [-2, -184], [2, -210], [6, -184], [16, -148], [32, -115], [51, -93]], 9);
-    icicles(-48, -88, -30, -102, 11); icicles(34, -102, 52, -88, 11); finial(2, -211, 24);
-    // Two little pepper-pot turrets and a porch between them.
-    for (const [x, wall] of [[-52, amber], [56, amber]] as const) {
-      fill(`M${x - 17} 0V-54H${x + 17}V0Z`, wall, [cream, coral], 6);
-      pane(x - 12, -44, 10, 30, red); pane(x + 2, -44, 10, 30, red);
-      fill(`M${x - 26} -52Q${x - 5} -66 ${x} -96Q${x + 5} -66 ${x + 26} -52Z`, roof);
-      drift([[x - 21, -57], [x - 8, -69], [x, -94], [x + 8, -69], [x + 21, -57]], 9); icicles(x - 25, -52, x + 25, -52, 10); finial(x, -95, 17);
-    }
-    fill("M-30 -52H34V-45H-30Z", roof); drift([[-32, -53], [36, -53]], 8); icicles(-31, -45, 35, -45, 9);
-    fill("M-9 0V-24a11 11 0 0 1 22 0V0Z", tone(0.4, 0.09, 40), [roof], 3); pane(-3, -32, 10, 10, gold, "round");
-    line("M-28 -45V0M32 -45V0", 2); steps(2, 26);
-  };
-
-  const chapel = () => {
-    const stone = tone(0.29, 0.025, 290), lit = tone(0.42, 0.03, 280);
-    // Nave.
-    fill("M-6 0V-68H88V0Z", stone, [lit, p.dark], 8, 0);
-    fill("M-12 -64L8 -120H80L98 -64Z", lit, [p.dark], 8); drift([[4, -112], [8, -120], [44, -122], [80, -119], [90, -92]], 38);
-    for (let i = 0; i < 26; i++) dry(4 + r() * 78, -112 + r() * 40, 12 + r() * 16, 0.1, 6, i % 3 ? p.white : p.snow, 0.85);
-    icicles(-6, -64, 97, -64, 13); pane(18, -50, 12, 32, red, "point"); pane(40, -50, 12, 32, red, "point"); pane(62, -50, 12, 32, red, "point");
-    fill("M88 0L94 -30V0Z", stone); finial(80, -120, 18, true);
-    // Bell tower with a snowy spire, leaning like everything else here.
-    g.save(); g.translate(-28, -90); g.rotate(0.03); g.translate(28, 90);
-    fill("M-46 -90V-162H-10V-90Z", stone, [lit, p.dark], 6, 0); pane(-41, -152, 11, 28, gold, "point"); pane(-26, -152, 11, 28, gold, "point");
-    fill("M-54 -160L-28 -238L-2 -160Z", p.dark, [stone, lit], 6, 1.2);
-    drift([[-28, -236], [-21, -214], [-14, -192], [-5, -165]], 13); drift([[-52, -163], [-40, -166], [-28, -163]], 7);
-    icicles(-53, -160, -3, -160, 14); finial(-28, -236, 26, true);
-    g.restore();
-    // Front gable and its great window.
-    fill("M-70 0V-74L-28 -134L14 -74V0Z", stone, [lit, p.dark], 10, 0);
-    fill("M-28 -146L-84 -70L-74 -64L-28 -128L18 -64L28 -70Z", p.dark); drift([[-80, -73], [-54, -108], [-28, -144], [-2, -108], [24, -73]], 11);
-    icicles(-82, -68, -68, -78, 12); icicles(12, -78, 26, -68, 12); finial(-28, -144, 17, true);
-    line("M-46 -20V-62Q-44 -88 -28 -104Q-12 -88 -10 -62V-20Z", 5, lit); pane(-43, -98, 30, 74, red, "point"); line("M-28 -62L-42 -78M-28 -62L-14 -78", 1.4);
-    // Stones that caught the snow.
-    for (let i = 0; i < 20; i++) dry(-66 + r() * 144, -8 - r() * 52, 4 + r() * 7, 0, 3, i % 3 ? p.shade : p.white, 0.7);
-  };
-
-  const cottage = () => {
-    const coral = tone(0.6, 0.19, 24), peach = tone(0.8, 0.09, 45), tile = tone(0.34, 0.06, 25);
-    fill("M30 -86V-134H48V-86Z", coral, [red, tile], 5); fill("M25 -132H53V-140H25Z", coral); drift([[24, -141], [54, -141]], 9);
-    fill("M-2 0V-52H74V0Z", coral, [tone(0.52, 0.18, 22)], 8);
-    const tiles = "M-22 -116H56L86 -46H4Z";
-    fill(tiles, tile, [tone(0.42, 0.07, 30)], 8);
-    g.save(); g.clip(new Path2D(tiles)); g.strokeStyle = p.dark; g.lineWidth = 1.8;
+  const cottage = (c: Cottage) => {
+    const [wall, gable, trim, tile, door] = [c.wall, c.gable, c.trim, c.roof, c.door].map((v) => tone(...v)), worn = (v: Paint, by: number) => tone(v[0] + by, v[1], v[2]);
+    fill("M30 -84L31 -134H47L49 -84Z", trim, [wall, worn(c.trim, 0.1)], 5); fill("M25 -132L26 -141H53L54 -131Z", worn(c.trim, 0.06)); drift([[25, -142], [54, -142]], 8);
+    fill("M-2 0V-52H76L74 0Z", wall, [worn(c.wall, -0.08), worn(c.wall, 0.07)], 9, 1.2);
+    const tiles = "M-22 -117L58 -114L87 -46L4 -45Z";
+    fill(tiles, tile, [worn(c.roof, 0.07), worn(c.roof, -0.06)], 9, 0.9);
+    g.save(); g.clip(new Path2D(tiles)); g.strokeStyle = worn(c.roof, -0.13); g.lineWidth = 1.7;
     for (let j = 0; j < 7; j++) for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(-24 + i * 9 + (j % 2) * 4.5, -110 + j * 11, 5, 0.1, 3.05); g.stroke(); }
     g.restore();
-    fill("M-58 0V-50L-26 -112L6 -50V0Z", peach, [coral, tone(0.86, 0.06, 60)], 7);
-    fill("M-26 -124L-68 -46L-58 -42L-26 -104L6 -42L16 -46Z", coral);
-    drift([[-26, -120], [14, -118], [57, -117], [68, -92]], 22); drift([[-64, -50], [-45, -86], [-26, -121], [-7, -86], [12, -50]], 9);
-    icicles(18, -46, 85, -46, 13); icicles(-67, -45, -56, -52, 10);
-    pane(-35, -86, 18, 18, gold, "round"); pane(-36, -48, 20, 32, gold); pane(54, -38, 13, 24, gold); pane(12, -38, 11, 24, gold);
-    fill("M28 0V-26a10 10 0 0 1 20 0V0Z", tile); pane(33, -28, 10, 10, gold, "round"); steps(38, 20);
+    fill("M-58 0L-57 -50L-26 -112L6 -50L7 0Z", gable, [worn(c.gable, -0.08), worn(c.gable, 0.06)], 9, 0.8);
+    // Pencil scratches, as if the paper had been shaded before it was cut.
+    g.save(); g.clip(new Path2D("M-57 0V-50L-26 -110L6 -50V-52H76L74 0Z")); g.lineWidth = 0.9;
+    for (const [x, y, n] of [[-54, -8, 9], [-16, -66, 8], [-12, -10, 7], [62, -6, 6]]) for (let i = 0; i < n; i++) { g.globalAlpha = 0.3 + r() * 0.35; g.strokeStyle = worn(x > 0 ? c.wall : c.gable, -0.2); g.beginPath(); g.moveTo(x + i * 2.2, y + r() * 5); g.lineTo(x + i * 2.2 + 11 + r() * 5, y - 17 - r() * 9); g.stroke(); }
+    g.restore();
+    fill("M-26 -126L-69 -46L-58 -41L-26 -104L6 -41L17 -46Z", trim, [worn(c.trim, 0.08)], 4);
+    if (c.dormer) { fill("M30 -62V-82L43 -98L56 -82V-62Z", gable, [worn(c.gable, -0.08)], 4); pane(38, -83, 11, 17, glass); drift([[27, -80], [43, -100], [59, -80]], 7); }
+    // Most of the roof shows; the snow lies along the ridge and has slid to the eaves.
+    drift([[-26, -122], [14, -119], [58, -116], [64, -103]], 15); drift([[-65, -50], [-45, -88], [-26, -123], [-7, -88], [13, -50]], 8);
+    drift([[8, -49], [46, -50], [84, -49]], 6);
+    icicles(10, -46, 86, -46, 12); icicles(-67, -45, -57, -50, 10); icicles(6, -48, 15, -45, 9);
+    pane(-35, -86, 18, 18, glass, "round"); pane(-36, -48, 21, 32, glass); pane(55, -38, 13, 24, glass); pane(11, -38, 11, 24, glass);
+    fill("M28 0V-24L32 -33L38 -36L44 -33L48 -24V0Z", door, [worn(c.door, -0.07)], 3); pane(33, -28, 10, 10, glass, "round"); steps(38, 20);
   };
 
   return () => {
-    for (const { kind, x, y, k } of HOUSES) {
-      g.save(); g.translate(x, y); g.scale(k, k);
-      // Windows throw their colour across the snow.
-      for (let i = 0; i < 30; i++) dry(-96 + r() * 170, 5 + r() * 30, 14 + r() * 34, 0.12, 4, i % 3 ? p.warm : kind === "chapel" ? "#e8694a" : "#f0a04b", night ? 0.55 : 0.24, 2);
-      if (night) { const s = 210, a = g.createRadialGradient(0, -50, 0, 0, -50, s); a.addColorStop(0, "rgba(255,190,110,.24)"); a.addColorStop(1, "rgba(255,190,110,0)"); g.fillStyle = a; g.fillRect(-s, -50 - s, s * 2, s * 2); }
-      ({ manor, chapel, cottage })[kind]();
+    for (const c of HOUSES) {
+      g.save(); g.translate(c.x, c.y); g.scale(c.k * c.flip, c.k);
+      // Windows throw a little colour across the snow.
+      for (let i = 0; i < 22; i++) dry(-80 + r() * 140, 5 + r() * 24, 14 + r() * 30, 0.12, 4, i % 3 ? p.warm : tone(...c.gable), night ? 0.4 : 0.2, 2);
+      if (night) { const s = 170, a = g.createRadialGradient(0, -44, 0, 0, -44, s); a.addColorStop(0, "rgba(240,180,120,.11)"); a.addColorStop(1, "rgba(240,180,120,0)"); g.fillStyle = a; g.fillRect(-s, -44 - s, s * 2, s * 2); }
+      cottage(c);
       // Snow banked up against the walls.
-      for (let i = 0; i < 26; i++) dry(-104 + r() * 170, -1 + r() * 8, 24 + r() * 34, 0, 6, i % 4 ? p.white : p.shade, 0.8, -4);
+      for (let i = 0; i < 24; i++) dry(-74 + r() * 130, -1 + r() * 8, 20 + r() * 28, 0, 6, i % 4 ? p.white : p.shade, 0.8, -4);
       g.restore();
     }
   };
