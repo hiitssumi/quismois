@@ -137,7 +137,7 @@ function loadStage() {
 // ---------- things to try ----------
 
 /** One small invitation at a time, under the globe. Doing it brings up the next. */
-const TIPS = [["tree", "Tap the tree to light a candle"], ["spin", "Drag the globe to spin it"], ["snow", "Tap the snow to call the foxes"], ["poke", "Tap Santa when he flies by"], ["shake", "Now give it a good shake"]];
+const TIPS = [["tree", "Tap the tree to light a candle"], ["spin", "Drag the globe to spin it"], ["snow", "Tap the snow to call the wolves"], ["poke", "Tap Santa when he flies by"], ["shake", "Now give it a good shake"]];
 const tip = h("p", { id: "tip" });
 document.body.append(tip);
 const done = new Set<string>();
@@ -300,7 +300,7 @@ function treePanel() {
   const had = panel.contains(document.activeElement) ? document.activeElement?.id : "";
   const circle = count === 0 ? "The snow is still empty."
     : left > 0 ? `${plural(count, "gift")} so far. ${left} more and every candle is lit.`
-    : `${plural(count, "gift")}, and every candle is lit.`;
+    : `${plural(count, "gift")}, and ${count < MAX_GIFTS ? "every candle is lit. Now they're climbing the tree." : "they've reached the peak. This tree is full!"}`;
   const actions: Child[] = [];
 
   if (t.owner) {
@@ -319,7 +319,7 @@ function treePanel() {
           : `Merry Christmas! ${t.name} can open gifts now, and you can still leave one.`)
       : h("p", { class: "lede" }, circle),
     !open && h("p", { class: "countdown" }, h("strong", { id: "clock", role: "timer" }, clockText(t.unlockAt - now())), t.owner ? "until you can open them" : `until ${t.name} can open them`),
-    count >= MAX_GIFTS && !t.owner && h("p", {}, "This tree is full, so no more gifts fit."),
+    count >= MAX_GIFTS && !t.owner && h("p", {}, "No more gifts fit, but you can plant a tree of your own."),
     h("div", { class: "actions" }, ...actions));
   if (had) document.getElementById(had)?.focus({ preventScroll: true });
 }
@@ -342,7 +342,7 @@ function sharePanel(planted = false) {
   const native = "share" in navigator;
   show(
     heading("h2", planted ? "Your tree is planted" : "Share your tree"),
-    h("p", {}, "Send this link to friends. Each gift lights a candle, and twelve light the whole tree."),
+    h("p", {}, "Send this link to friends. Each gift lights a candle, and twelve light the whole tree. After that they climb to a peak around it."),
     h("output", { class: "link" }, link.replace(/^https?:\/\//, "")),
     h("div", { class: "actions" },
       copier("Copy link", link, "main"),

@@ -1,13 +1,14 @@
 // The snow globe: sky, glass, snow, the ring of gifts, and everything that moves.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { FULL_CIRCLE, type GiftLook, type PublicGift, type TreeStyle } from "../shared/options.ts";
+import { FULL_CIRCLE, RINGS, type GiftLook, type PublicGift, type TreeStyle } from "../shared/options.ts";
 import { shadowWash } from "./painting.ts";
 import { themeOf } from "./theme.ts";
 import { bake, BULBS, buildGift, buildTree, drumTexture, flat, INK, type GiftBuild, type TreeBuild } from "./build.ts";
 
 const R = 3.6, CENTER = new THREE.Vector3(0, 2.3, 0);
-const OUTER = 18, LAYER = FULL_CIRCLE + OUTER;
+/** How far out each ring of gifts sits, and how high. Each rests on the one before it. */
+const HEAP = [[1.72, 0.1], [2.42, 0.07], [2.1, 0.52], [1.82, 0.96], [1.54, 1.4], [1.27, 1.84], [1.02, 2.28], [0.78, 2.72]];
 const FRONT = new THREE.Vector3(0, 1.25, 5.4);
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -321,10 +322,10 @@ export class Stage {
     if (!this.held) return;
     const { gift, index } = this.held;
     this.world.attach(gift.group);
-    const { position, turn } = this.slot(index);
+    const { position, turn, tilt } = this.slot(index);
     const p = gift.group.position.clone(), q = gift.group.quaternion.clone(), s = gift.group.scale.x;
     const lp = gift.lid.position.clone(), lr = gift.lid.rotation.clone();
-    const home = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0));
+    const home = new THREE.Quaternion().setFromEuler(new THREE.Euler(tilt, turn, tilt * 0.8));
     await this.tween(0.8, ease.inOut, (k) => {
       gift.group.position.lerpVectors(p, position, k);
       gift.group.position.y += Math.sin(k * Math.PI) * 0.8;
@@ -447,21 +448,22 @@ export class Stage {
   }
 
   private slot(i: number) {
-    const j = i % LAYER, layer = Math.floor(i / LAYER);
-    const inner = j < FULL_CIRCLE, n = inner ? FULL_CIRCLE : OUTER, k = inner ? j : j - FULL_CIRCLE;
-    const a = Math.PI / 2 - (k / n) * Math.PI * 2 - (inner ? 0 : 0.12), r = inner ? 1.72 : 2.42;
-    const below = layer ? (this.gifts[i - LAYER]?.height ?? 0.5) + 0.05 : 0;
+    let ring = 0, k = i;
+    while (ring < RINGS.length - 1 && k >= RINGS[ring]) k -= RINGS[ring++];
+    const a = Math.PI / 2 - (k / RINGS[ring]) * Math.PI * 2 - ring * 0.13, [r, y] = HEAP[ring], loose = ring > 1 ? 1 : 0;
+    const jig = (n: number) => Math.sin(i * n) * loose;
     return {
-      position: new THREE.Vector3(Math.cos(a) * r, (inner ? 0.1 : 0.07) + below, Math.sin(a) * r),
-      turn: Math.PI / 2 - a + Math.sin(i * 12.9) * 0.3,
+      position: new THREE.Vector3(Math.cos(a) * (r + jig(7.3) * 0.05), y + jig(3.1) * 0.04, Math.sin(a) * (r + jig(7.3) * 0.05)),
+      turn: Math.PI / 2 - a + Math.sin(i * 12.9) * (0.3 + loose * 0.25),
+      tilt: jig(5.7) * 0.13,
     };
   }
 
   private place(look: GiftLook, i: number) {
     const placed: Placed = { ...buildGift(look), opened: false, key: JSON.stringify(look) };
-    const { position, turn } = this.slot(i);
+    const { position, turn, tilt } = this.slot(i);
     placed.group.position.copy(position);
-    placed.group.rotation.y = turn;
+    placed.group.rotation.set(tilt, turn, tilt * 0.8);
     this.gifts[i] = placed;
     this.world.add(placed.group);
     return placed;

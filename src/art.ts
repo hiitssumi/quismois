@@ -62,25 +62,38 @@ export function leg(x: number, y: number, p: number, thigh: number, shin: number
 /** Eight drawings shown one after another, like a flick book. */
 export const gallop = (draw: (p: number) => string) => Array.from({ length: 8 }, (_, i) => `<g class="step" style="--s:${i}">${draw(i / 8)}</g>`).join("");
 
-export function deer(fill: string, antlers = true, line = INK) {
-  const limb = (x: number, y: number, p: number, w: number) => `<path d="${bone(leg(x, y, p, 38, 44, w))}"/>`;
-  return svg("-22 -36 272 222", `<g fill="${fill}" stroke="${line}" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
-    ${gallop((p) => limb(68, 106, p + 0.65, 12) + limb(146, 104, p + 0.13, 11))}
-    <path d="M42 90C31 84 27 73 34 66C41 71 47 80 49 88Z"/>
-    ${antlers ? `<path fill="none" stroke-width="4" d="M170 26C162 8 176-4 170-28M167 8C155 3 150-8 153-20M171-6C183-9 189-18 187-30M178 26C180 12 196 8 202-8M190 11C200 12 208 6 211-4"/>` : ""}
-    <path d="M38 96C34 84 44 80 56 84C90 92 120 88 148 86C155 70 156 52 158 40C158 30 168 23 178 27L205 38C209 41 206 47 200 47L181 49C178 70 181 92 172 108C166 122 148 126 130 120C104 114 84 118 66 122C48 124 38 112 38 96Z"/>
-    ${gallop((p) => limb(54, 104, p + 0.52, 14) + limb(156, 106, p, 12))}
-    <path d="M163 31C152 27 145 17 147 9C158 11 169 19 171 28Z"/>
-    <path fill="none" d="M182 35q5-3 9 1M192 44q5 2 9-1"/><circle cx="205" cy="41" r="2.6" fill="${line}"/></g>
-    <g fill="#fff3d6"><circle cx="70" cy="98" r="2.6"/><circle cx="86" cy="104" r="2"/><circle cx="100" cy="98" r="2.6"/><circle cx="118" cy="103" r="2"/><circle cx="58" cy="106" r="1.8"/></g>`);
+/** A long-necked paper deer from an old Christmas card. `flat` has an ink line printed slightly off, `brushed` is dry-brushed and starry, `sleigh` wears a harness. */
+export function stag(fill: string, antlers = true, style: "flat" | "brushed" | "sleigh" = "flat", off = 0, horns = fill) {
+  const line = INK, flat = style === "flat";
+  const slim = (x: number, y: number, p: number, w: number) => { const [a, b, c, d] = leg(x, y, p + off, 48, 58, w); return bone([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, w * 0.66], [b[0], b[1], 4.2], [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2, 2.8], [c[0], c[1], 2.3], [d[0], d[1], 1.7]]); };
+  const print = (d: string) => !flat ? `<path d="${d}"/>` : `<path d="${d}"/><path d="${d}" transform="translate(2.2 1.8)" fill="none" stroke="${line}" stroke-width="1.7"/>`;
+  const body = "M36 84C38 69 52 64 72 68C104 74 134 74 150 62C164 50 167 20 168-4C168-18 176-28 188-26C199-23 212-14 226-8C231-5 230 1 223 2C212 3 202 4 195 9C189 30 196 56 193 78C189 99 172 108 152 105C122 100 100 92 82 104C68 115 48 114 40 103C35 97 34 91 36 84Z";
+  const horn = (p: P[]) => bone(p);
+  return `<g fill="${fill}" stroke-linejoin="round" stroke-linecap="round"${style === "brushed" ? ' filter="url(#brush)"' : ""}>
+    <g opacity="0.820">${gallop((p) => print(slim(72, 94, p + 0.65, 13)) + print(slim(160, 92, p + 0.13, 11)))}</g>
+    ${antlers ? `<g fill="${horns}">${print([horn([[181, -23, 3.4], [166, -48, 3.2], [158, -80, 2.4], [170, -118, 0.7]]), horn([[167, -46, 2.6], [150, -58, 2], [142, -82, 0.6]]), horn([[159, -74, 2.2], [146, -88, 1.6], [143, -110, 0.6]]), horn([[159, -84, 2], [174, -92, 1.4], [181, -108, 0.6]]),
+      horn([[187, -24, 3.2], [199, -48, 3], [214, -74, 2.3], [210, -112, 0.7]]), horn([[200, -50, 2.4], [215, -54, 1.8], [228, -72, 0.6]]), horn([[212, -70, 2], [228, -80, 1.5], [234, -100, 0.6]]), horn([[213, -82, 1.8], [200, -92, 1.3], [196, -108, 0.6]])].join(""))}</g>` : ""}
+    ${print("M40 88C27 81 20 67 25 50C36 57 44 69 48 82Z")}${print("M184-24C184-36 191-48 201-54C204-42 200-31 192-22Z")}
+    ${gallop((p) => print(slim(54, 92, p + 0.52, 13)) + print(slim(174, 90, p, 12)))}
+    ${print(body)}
+    ${print("M173-20C160-25 150-36 147-50C162-47 175-37 181-25Z")}
+    ${style === "brushed" ? "" : `<path fill="none" stroke="${line}" stroke-width="2.2" d="M190-10q6-5 12-0.5M209-1q6 1 10-2"/><circle cx="226" cy="-5" r="3" fill="${line}"/>`}</g>
+    ${style === "sleigh" ? `<path fill="none" stroke="#c3261f" stroke-width="7" stroke-linecap="round" d="M158 56Q176 68 194 60M118 72Q124 88 119 102"/><circle cx="180" cy="67" r="6" fill="#f0bd4a"/>` : ""}
+    ${style === "brushed" ? `<g stroke="#fff6e2" stroke-width="2" stroke-linecap="round"><path d="${burst(160, 82, 13, 8)}"/></g><g fill="#fff6e2"><circle cx="136" cy="78" r="2.4"/><circle cx="142" cy="92" r="1.8"/><circle cx="126" cy="86" r="1.6"/><circle cx="112" cy="80" r="2.2"/><circle cx="66" cy="80" r="2.4"/><circle cx="78" cy="87" r="1.8"/><circle cx="60" cy="92" r="1.7"/><circle cx="176" cy="64" r="1.8"/></g>` : ""}`;
 }
+export const deer = (...of: Parameters<typeof stag>) => svg("-46 -128 330 336", stag(...of));
 
-export const fawn = svg("-6 -6 172 190", `<g fill="#b06a3c" stroke="#1f1830" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-  <path d="M34 92C26 120 34 140 30 176L38 176C44 150 46 130 54 112ZM58 104C54 128 62 146 58 178L66 178C70 150 70 128 74 110ZM100 104C104 130 98 150 102 178L110 178C112 150 116 128 116 104ZM114 100C122 124 118 148 124 176L131 175C130 148 132 122 128 96Z"/>
-  <path d="M24 82C22 66 44 60 66 66C84 70 98 66 106 52C102 42 106 32 114 28C104 24 98 12 100 2C112 4 120 14 122 24L130 24C132 12 142 4 154 4C154 16 146 26 138 30C144 38 144 50 136 58C138 82 134 104 116 112C92 118 60 116 42 112C30 108 24 96 24 82Z"/>
-  <path fill="#f8efdc" stroke="none" d="M50 104C70 114 100 110 112 96C104 90 60 92 50 104Z"/></g>
-  <g fill="${INK}"><ellipse class="eye" cx="115" cy="40" rx="3.4" ry="4.4"/><ellipse class="eye" cx="134" cy="40" rx="3.4" ry="4.400"/><path d="M121 51h7l-3.500 4z"/></g>
-  <g fill="#f8efdc"><circle cx="42" cy="78" r="3.500"/><circle cx="56" cy="74" r="3"/><circle cx="68" cy="82" r="3.500"/><circle cx="50" cy="88" r="2.500"/><circle cx="84" cy="78" r="3"/></g>`);
+/** A glowing fawn on tiptoe, like a photograph dyed pink. */
+export const fawn = svg("-14 -30 230 262", `<defs><linearGradient id="fawn" x1="0" y1="0" x2="0.3" y2="1"><stop offset="0" stop-color="#e0246c"/><stop offset="0.380" stop-color="#f06a9c"/><stop offset="0.720" stop-color="#fff1ee"/><stop offset="1" stop-color="#f4a3bf"/></linearGradient></defs>
+  <g fill="#c81e5c">${[[[62, 120, 15], [56, 142, 10], [70, 168, 5], [62, 196, 3.6], [68, 224, 2.8]], [[138, 108, 11], [144, 140, 7], [142, 172, 4.4], [146, 198, 3.4], [144, 224, 2.8]]].map((l) => `<path d="${bone(l as P[])}"/>`).join("")}</g>
+  <g fill="url(#fawn)" stroke="#d61f62" stroke-width="2.6" stroke-linejoin="round">
+  ${[[[46, 108, 24], [36, 140, 13], [44, 168, 6.5], [32, 196, 4.4], [40, 226, 3.2]], [[128, 100, 15], [128, 138, 8], [126, 172, 5], [128, 200, 3.8], [124, 228, 3.2]]].map((l) => `<path d="${bone(l as P[])}"/>`).join("")}
+  <path d="M22 116C16 82 46 60 82 62C106 64 124 66 134 50C140 40 140 32 140 24L170 30C166 58 158 74 154 92C150 112 136 122 120 118C100 112 80 116 66 130C46 140 26 134 22 116Z"/></g>
+  <path fill="#f7a9c4" d="M34 116C40 100 60 96 74 106C66 120 54 130 42 130Z" opacity="0.7"/>
+  <g stroke="#d61f62" stroke-width="2.6" stroke-linejoin="round"><path fill="#f6c3d2" d="M138 10C122 6 110-6 108-22C126-20 142-10 148 4ZM164 6C168-10 178-22 192-26C194-8 186 8 172 16Z"/><path fill="#ffe3e4" d="M132 18C132 4 144-2 156 0C170 2 177 12 174 26C171 42 164 54 155 55C145 53 133 36 132 18Z"/></g>
+  <g fill="#e0246c" opacity="0.550"><path d="M142 3C150-1 162 0 168 5C160 12 158 24 156 34C152 22 150 12 142 3Z"/></g>
+  <g fill="#3a0d2c"><ellipse class="eye" cx="142" cy="24" rx="4" ry="5.2"/><ellipse class="eye" cx="167" cy="27" rx="3.6" ry="5"/><path d="M149 47h11l-5 6z"/></g>
+  <g fill="#fff"><circle cx="143.5" cy="22" r="1.4"/><circle cx="168" cy="25" r="1.3"/><circle cx="44" cy="82" r="3.4"/><circle cx="58" cy="76" r="2.8"/><circle cx="72" cy="82" r="3.4"/><circle cx="54" cy="92" r="2.6"/><circle cx="88" cy="76" r="2.8"/><circle cx="100" cy="84" r="2.4"/><circle cx="36" cy="94" r="2.4"/></g>`);
 
 export const bird = (body: string, wing: string) => svg("0 0 120 90", `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
   <path fill="${body}" d="M4 40L28 44C34 28 56 24 74 32C80 22 96 20 102 32L117 38L101 43C98 62 76 72 54 66C42 63 34 56 28 52L6 56L16 48Z"/>
@@ -96,14 +109,6 @@ export const cat = svg("0 0 170 120", `<g stroke="${INK}" stroke-width="3" strok
   <g class="eye" fill="#f0c04a"><ellipse cx="127" cy="50" rx="5" ry="6"/><ellipse cx="144" cy="50" rx="5" ry="6"/></g>
   <g fill="${INK}"><ellipse cx="128" cy="50" rx="1.800" ry="5"/><ellipse cx="145" cy="50" rx="1.800" ry="5"/></g>
   <path d="M133 59h6l-3 4z" fill="#d98a8a"/><path d="M118 60l-14-2M118 64l-12 4M152 60l13-3M152 64l12 4" stroke="#f8efdc" stroke-width="1.500"/>`);
-
-export const sleighWith = (rider: string) => svg("0 0 250 170", `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-  <path fill="#7a4a2a" d="M44 78C30 40 60 14 92 24C128 10 152 40 142 80Z"/><path fill="none" d="M74 26C80 34 92 34 98 25"/>
-  <path fill="#2f8a4c" d="M118 44H158V82H118Z"/><path fill="#e9b949" d="M134 44H142V82H134ZM138 44C126 30 118 40 138 44C158 40 150 30 138 44Z"/><path fill="#c9d6e6" d="M40 52H70V82H40Z"/><path fill="#b8202e" d="M51 52H58V82H51Z"/>
-  </g>${rider}<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-  <path fill="#b8202e" d="M14 42C2 44 4 26 18 28C34 32 32 66 52 74C90 84 140 84 168 70C186 60 190 40 210 38C224 38 224 54 212 54C204 54 200 72 188 96C176 118 60 122 40 108C24 96 28 48 14 42Z"/>
-  <path fill="none" stroke="#e9b949" stroke-width="4" d="M46 92C80 104 140 104 176 88M70 100q8-14 18 0q8-14 18 0q8-14 18 0q8-14 18 0"/>
-  <path fill="none" stroke-width="11" d="M20 140H196C224 140 236 116 220 106M64 116V138M158 116V138"/><path fill="none" stroke="#e9b949" stroke-width="5" d="M20 140H196C224 140 236 116 220 106M64 116V138M158 116V138"/></g>`);
 
 // ---------- the 1960s dungeon card ----------
 

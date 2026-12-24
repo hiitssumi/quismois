@@ -113,7 +113,9 @@ export type LetterStyle = Pick<typeof LETTER>;
 export type Letter = LetterStyle & { from: string; message: string };
 
 export const FULL_CIRCLE = 12;
-export const MAX_GIFTS = 60;
+/** Gifts per ring, from the snow up: a circle, a wider one, then rings that climb to a peak around the tree. */
+export const RINGS = [FULL_CIRCLE, 24, 21, 18, 15, 12, 10, 8];
+export const MAX_GIFTS = RINGS.reduce((a, b) => a + b);
 export const MAX_NAME = 24;
 export const MAX_FROM = 40;
 export const MAX_MESSAGE = 1200;

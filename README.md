@@ -6,10 +6,10 @@ Plant a Christmas tree in a snow globe, send the link to your friends, and open 
 
 - **Your tree.** Pick a shape, colour, lights, ornaments and topper.
 - **Their gifts.** Friends choose a box, paper, ribbon and topping, then write a letter and choose its colours and lettering.
-- **The circle.** Every gift lights a candle. Twelve gifts light the whole tree. A tree holds up to 60.
+- **The circle.** Every gift lights a candle. Twelve gifts light the whole tree. After that, gifts climb ring by ring until they reach a peak around the tree. That takes 120, and then the tree is full.
 - **Midnight.** At 00:00 on 25 December, in the tree owner's time zone, every tree lights up and its owner can open the gifts.
 - **The card.** Each letter leaps out of its box as one of five illustrated cards. Tap it to open it.
-- **The world.** The sky, village and panels take their colours from the tree you choose. Tap the snow to call the foxes, the sky for shooting stars, the cottages, Santa, the bells and the cat.
+- **The world.** The sky, village and panels take their colours from the tree you choose. Tap the snow to call the wolves, a wolf to make the pack howl, the sky for shooting stars, the cottages, Santa, the bells and the cat.
 
 Letters stay on the server until then. Nobody can read one early, the owner included.
 

@@ -1,48 +1,99 @@
 // The little cast that lives in the painting, and the chalk drawn round its edges.
-import { bone, gallop, INK, leg, sleighWith, svg } from "./art.ts";
+import { bone, gallop, INK, leg, stag, svg } from "./art.ts";
+
+type Pt = [number, number, number];
 import { beast, eye } from "./paper.ts";
 
 const n = (v: number) => v.toFixed(1);
-const CREAM = "#f6ecd6", RED = "#c8321f";
+const CREAM = "#f6ecd6";
 const seeded = (s: number) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
-/** Folded-paper star: light on one face of each point, dark on the other. */
-function facet(x: number, y: number, r: number, points: number, turn = -Math.PI / 2, inner = 0.42) {
-  let light = "", dark = "";
-  const at = (a: number, d: number) => `${n(x + Math.cos(a) * d)} ${n(y + Math.sin(a) * d)}`;
-  for (let i = 0; i < points; i++) { const a = turn + (i / points) * Math.PI * 2, q = Math.PI / points; light += `M${n(x)} ${n(y)}L${at(a - q, r * inner)}L${at(a, r)}Z`; dark += `M${n(x)} ${n(y)}L${at(a, r)}L${at(a + q, r * inner)}Z`; }
-  return `<path d="${light}" fill="#f7dfa0"/><path d="${dark}" fill="#c98a1e"/>`;
-}
+const cross4 = (x: number, y: number, r: number) => { const q = r * 0.16; return `M${n(x)} ${n(y - r)}L${n(x + q)} ${n(y - q)}L${n(x + r)} ${n(y)}L${n(x + q)} ${n(y + q)}L${n(x)} ${n(y + r)}L${n(x - q)} ${n(y + q)}L${n(x - r)} ${n(y)}L${n(x - q)} ${n(y - q)}Z`; };
 const cut = (x: number, y: number, r: number, turn: number) => { let d = ""; for (let i = 0; i < 12; i++) { const a = turn + (i / 12) * Math.PI * 2, k = i % 2 ? r * 0.38 : r * (0.86 + ((i * 7) % 5) * 0.06); d += `${i ? "L" : "M"}${n(x + Math.cos(a) * k)} ${n(y + Math.sin(a) * k)}`; } return `${d}Z`; };
 
-/** Santa, head and shoulders above the rail of his sleigh, holding up a gold star. */
+/** Santa on his rounds: a scrolled red sleigh with a lantern at the back, and eight reindeer climbing away in pairs. */
 export const sleigh = (() => {
-  const r = seeded(12), spots = (list: number[][]) => `<path fill="${CREAM}" d="${list.map(([x, y]) => cut(x, y, 5.6, r() * 2)).join("")}"/>`;
-  return sleighWith(`<g class="santa" transform="translate(78 -47) scale(.62)">
-    <path fill="${RED}" d="${bone([[74, 150, 14], [48, 176, 11], [40, 198, 8]])}"/>
-    <path fill="${RED}" d="M84 122C64 150 50 196 44 238C80 244 124 244 156 237C152 204 142 172 126 146Z"/>
-    ${spots([[72, 178], [94, 196], [66, 214], [88, 226], [116, 222], [138, 216], [112, 196], [62, 168], [134, 190]])}
-    <path fill="#e8a183" d="M100 86C118 76 140 88 138 96C150 94 152 106 138 108C136 124 112 130 100 118Z"/><path fill="${RED}" opacity=".45" d="M112 104a9 8 0 1 0 1 0Z"/>${eye(127, 96, INK, 3)}
-    <path fill="${CREAM}" d="M82 116C98 116 106 104 110 114C118 120 128 116 136 110C150 146 184 178 226 188C160 206 96 180 82 116Z"/>
-    <path fill="none" stroke="#b9b4a8" stroke-width="2" stroke-linecap="round" d="M96 128C108 152 130 172 160 180M112 130C126 150 146 168 176 180M130 126C142 146 160 162 188 174"/>
-    <path fill="${RED}" d="M20 6C52 32 96 62 126 82C110 98 98 110 80 122C58 80 36 42 20 6Z"/><path fill="${CREAM}" d="M76 118C94 108 110 94 122 78C130 80 134 86 130 92C118 106 104 118 86 128C78 128 74 124 76 118Z"/>
-    ${spots([[42, 36], [58, 56], [76, 58], [68, 78], [90, 76], [84, 98]])}
-    <path fill="${RED}" d="${bone([[120, 150, 13], [156, 136, 10], [176, 112, 8]])}"/>${spots([[136, 144], [158, 132]])}<circle cx="180" cy="104" r="8" fill="#e8a183"/>
-    <g class="held">${facet(196, 60, 52, 6, -1.42)}</g></g>`);
+  const GOLD = "#f0bd4a", r = seeded(77), line = (d: string, c: string, w: number, more = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+  const sled = `<circle cx="-10" cy="62" r="46" fill="url(#lamp)"/>${line("M18 44C6 34-8 36-10 48", "#2a1a24", 3)}<path fill="#2a1a24" d="M-19 52L-10 44L-1 52V76H-19Z"/><path fill="#ffe58a" d="M-15 55H-5V72H-15Z"/>
+    <path fill="#f6ecd6" d="M20 22C16-8 38-18 42-2L35 0C33-8 25-2 28 20Z"/>${line("M20 12L28 7M21-1L29 0M31-9L33-3", "#c8321f", 3.5)}
+    <path fill="#5b3a78" d="M26 80C4 46 14 20 36 16L30 4Q42 11 54 3L50 15C74 24 78 60 66 90Z"/>${line("M33 17Q42 21 52 16", GOLD, 3)}${line("M26 36Q20 52 28 68M48 28Q56 46 52 64", "#7d5a9c", 2)}<path fill="#d79a55" d="M30 36L44 33L47 47L33 50Z"/>${line("M33 34v4M39 33v4M36 47v4M42 46v4", CREAM, 1.5)}
+    <g class="hoof">${gallop((p) => { const w = p * Math.PI * 2, y = (k: number, a: number) => Math.sin(w - k) * a, scarf: Pt[] = [[90, 38, 7], [66, 40 + y(0.6, 2), 6], [40, 34 + y(1.4, 5), 6], [12, 40 + y(2.2, 8), 5.5]], tip: Pt = [16, -46 + y(2.6, 11), 4];
+      return `<path fill="#2f7d55" d="${bone(scarf)}"/>${line(`M${scarf.map(([x, q]) => `${x} ${n(q)}`).join("L")}`, CREAM, 11, 'stroke-dasharray="4 9" style="stroke-linecap:butt"')}<path fill="#d8342a" d="${bone([[101, -4, 18], [96, -28, 14], [76, -47 + y(0.8, 2), 10], [46, -48 + y(1.7, 6), 6.5], tip])}"/><path fill="${CREAM}" d="${[[96, -22, 0], [80, -40, 0.8], [60, -46, 1.4]].map(([x, q, k]) => cut(x, q + y(k, k * 3), 5, k)).join("")}"/><path fill="${GOLD}" d="${cross4(tip[0], tip[1], 17)}"/><circle cx="${tip[0]}" cy="${n(tip[1])}" r="7" fill="${GOLD}"/>`; })}
+    <g class="wave"><path fill="#b92a22" d="${bone([[118, 56, 9], [148, 46, 8], [163, 24, 7]])}"/>${line("M156 20L171 24", CREAM, 7)}<path fill="#2f7d55" d="M157 13C153-3 161-11 168-9C177-8 177 5 173 15ZM158 9C149 7 147 0 152-2C157-2 160 2 162 7Z"/></g>
+    <path fill="#d8342a" d="M62 98C52 58 72 30 100 32C130 34 140 66 132 100Z"/><path fill="${CREAM}" d="${[[72, 62], [82, 82], [70, 86]].map(([x, q]) => cut(x, q, 5, x)).join("")}"/>
+    <circle cx="102" cy="12" r="18" fill="#f5b893"/><path fill="${CREAM}" d="M84 4C74 18 72 42 86 56C92 72 112 76 120 66C134 70 144 56 136 46C146 38 138 24 126 28C118 20 108 26 100 22C92 20 86 14 84 4Z"/>
+    ${line("M96 34C88 38 90 48 98 47C104 45 102 38 97 40M116 40C108 42 108 53 116 54C124 54 124 45 117 46M102 58C98 62 102 68 108 66M130 36C125 36 124 42 129 43M84 26C81 32 83 38 87 40", "#b9ab92", 2.2)}
+    <path fill="#fffaf0" d="${bone([[116, 22, 6.5], [129, 27, 5.5], [140, 20, 3.4], [139, 11, 1]])}${bone([[114, 23, 6], [102, 29, 4.6], [92, 24, 2.6], [92, 17, 0.8]])}"/>
+    <circle cx="110" cy="16" r="5.5" fill="#e8604f" opacity=".45"/><circle cx="121" cy="13" r="7.5" fill="#e8604f"/><circle cx="123" cy="10.5" r="2" fill="#fbd3c4"/>${line("M105 7Q109 1 114 6", "#2a1a24", 2.6)}${line("M103 0Q109-6 116-1", "#fffaf0", 3.6)}${line("M83 4Q101-9 119-3", CREAM, 10)}
+    <path fill="#c02c23" d="${bone([[84, 62, 11], [106, 80, 10], [134, 68, 7.5]])}"/>${line("M134 61L139 74", CREAM, 7)}<circle cx="147" cy="65" r="7" fill="#2f7d55"/></g>
+    ${line("M2 148H150C184 148 194 116 172 108C158 104 150 118 162 124", "#9a6a34", 5.5)}${line("M40 146C30 134 46 128 42 116M42 146C54 136 46 128 56 118M108 146C98 134 114 128 110 116M112 146C124 136 116 128 126 116", GOLD, 3.5)}
+    <path fill="#c3261f" d="M22 34C4 26-6 46 8 54C16 56 20 50 17 45C24 88 30 120 62 120H122C152 120 168 92 156 68C148 56 132 62 132 74C134 90 118 96 98 92C74 88 60 80 52 56C46 40 36 34 22 34Z"/>
+    ${line("M23 37C40 38 46 44 51 58C60 82 76 90 98 94C122 97 137 90 134 74", GOLD, 3.2)}${line("M40 84C52 78 60 90 52 97C46 101 41 94 47 91M56 102C74 90 88 100 82 109C76 114 70 106 77 103M94 108C106 98 122 102 118 110M130 104C146 98 148 82 140 82C134 84 138 91 142 88", GOLD, 2.6)}`;
+  // Two abreast, each pair a little higher and steeper than the one behind.
+  const pairs = [[222, 128, -4], [322, 104, -10], [420, 62, -19], [506, 4, -31]], coats = [["#9a5a34", "#e2b98a"], ["#7a4630", "#c99a70"], ["#b8743f", "#efd2a2"], ["#8a4a2c", "#d6a878"], ["#e9d9bd", "#fffaf0"], ["#a4633a", "#e6c08a"], ["#80492f", "#cfa27a"], ["#c08048", "#f3d9ab"]];
+  const spot = (i: number, far: boolean) => { const [x, y, a] = pairs[i]; return [x + (far ? 28 : 0), y - (far ? 34 : 0), a]; };
+  const team = (far: boolean) => pairs.map((_, i) => { const [x, y, a] = spot(i, far), k = i * 2 + (far ? 1 : 0), [coat, pale] = coats[k];
+    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${a}) scale(${far ? 0.36 : 0.4}) translate(-112 -58)"><g class="hoof" style="--i:${k}">${stag(coat, true, "sleigh", i * 0.21 + (far ? 0.4 : 0), pale)}</g></g>`; }).join("");
+  const rein = (far: boolean) => { let d = "M149 146", at = [149, 146]; pairs.forEach((_, i) => { const [x, y] = spot(i, far), to = [x + 27, y + 4]; d += `Q${n((at[0] + to[0]) / 2)} ${n((at[1] + to[1]) / 2 + 9)} ${n(to[0])} ${n(to[1])}`; at = to; }); return line(d, "#f0d9a4", 1.6) + line(d, "#fffaf0", 4.5, 'stroke-dasharray="0 13"'); };
+  // Stardust streaming out behind, curling under and away.
+  let dust = "", big = "";
+  for (let i = 0; i < 190; i++) { const u = r() ** 0.8, x = 40 - u * 290, y = 214 + Math.sin(u * 5.2) * 34 + u * 10 + (r() - 0.5) * (12 + u * 46), k = (1 - u * 0.65) * (0.7 + r() * 2); dust += `M${n(x)} ${n(y)}h${n(k * 0.1)}`; if (i % 13 === 0) big += cross4(x, y - 5, 5 + r() * 6 * (1 - u)); }
+  return svg("-250 -120 870 400", `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffe88f" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd55e" stop-opacity=".4"/><stop offset="1" stop-color="#ffd55e" stop-opacity="0"/></radialGradient></defs>
+    <g class="dust">${line(dust, "#ffeeb8", 3)}<path d="${big}" fill="#fff6d8"/></g>
+    ${team(true)}${rein(true)}<g transform="translate(14 86) scale(.92)"><g class="sled-sway">${sled}</g></g>${team(false)}${rein(false)}`);
 })();
 
-/** A fox with the night sky in its coat. */
-export const fox = (() => {
-  const r = seeded(31), at = [[52, 78], [70, 88], [82, 68], [98, 84], [112, 66], [118, 46], [104, 100], [44, 98], [14, 104], [-4, 122], [64, 70]];
-  let fur = "";
-  for (let i = 0; i < 46; i++) { const u = r(), x = 34 + u * 82, y = 90 + r() * 9; fur += `M${n(x)} ${n(y)}l${n(-3 - r() * 5)} ${n(7 + r() * 7)}`; }
-  for (let i = 0; i < 22; i++) { const u = r(); fur += `M${n(26 - u * 40)} ${n(88 + u * 40)}l${n(-7 - r() * 6)} ${n(6 + r() * 8)}`; }
-  const body: [number, number, number][][] = [[[40, 80, 18], [80, 76, 18], [112, 72, 19]], [[110, 66, 16], [124, 42, 13], [130, 30, 13]], [[130, 28, 12], [150, 34, 6], [161, 37, 3]], [[122, 20, 7], [116, -1, 1.5]], [[136, 18, 6], [139, -2, 1.5]]];
-  const tail: [number, number, number][] = [[36, 78, 8], [8, 98, 13], [-14, 124, 9], [-24, 140, 1]], stream: [number, number, number][] = [[36, 76, 8], [4, 72, 13], [-26, 80, 9], [-42, 92, 1]];
-  const coat = (hair: boolean) => `${hair ? `<path d="${fur}" stroke="${INK}" stroke-width="2" stroke-linecap="round"/>` : ""}<path d="${at.slice(0, hair ? 11 : 7).map(([x, y], i) => { const k = 3.5 + (i % 3) * 1.8; return `M${x} ${y - k}V${y + k * 1.2}M${x - k * 0.7} ${y}H${x + k * 0.7}`; }).join("")}" stroke="#f3c46a" stroke-width="1.8" stroke-linecap="round"/><ellipse class="eye" cx="137" cy="28" rx="3.6" ry="2.8" fill="#fff6dc"/>`;
-  const stand = beast([...body, [[112, 84, 9], [113, 112, 5], [114, 136, 4], [121, 138, 3.5]], [[98, 86, 8], [95, 112, 5], [93, 136, 4], [99, 138, 3]], [[44, 86, 13], [34, 108, 6], [38, 136, 4], [45, 138, 3.5]], [[56, 86, 10], [57, 112, 5], [55, 136, 4]], tail], "var(--fox)", INK, coat(true), 4);
-  const run = gallop((p) => beast([...body, ...[[106, 84, 0, 8], [112, 82, 0.13, 9], [50, 84, 0.52, 10], [42, 84, 0.65, 12]].map(([x, y, o, w]) => leg(x, y, p + o, 27, 29, w)), stream], "var(--fox)", INK, coat(false), 4));
-  return svg("-32 -8 200 154", `<g class="stand">${stand}</g><g class="run">${run}</g>`);
+/** A limb covered in fur. Hair lies along `way` (1 follows the points, -1 runs back up them) and ripples with `wave`. */
+function pelt(p: Pt[], way: number, shag: number, seed: number, wave: number, hairs: number) {
+  const r = seeded(seed), s: Pt[] = [], at = (i: number) => p[Math.max(0, Math.min(p.length - 1, i))];
+  for (let i = 0; i < p.length - 1; i++) for (let k = 0; k < 7; k++) {
+    const t = k / 7, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    s.push([0, 1, 2].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)) as Pt);
+  }
+  if (way < 0) s.reverse();
+  const flow = s.map((q, i) => { const a = s[Math.max(0, i - 1)], b = s[Math.min(s.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+  const lock = (i: number, v: number, len: number, lift: number) => {
+    const [x, y, w] = s[i], [fx, fy] = flow[i], bend = Math.sin(wave + i * 0.55) * 0.35 + lift * Math.sign(v || 1), px = x - fy * w * v, py = y + fx * w * v;
+    return [px, py, px + (fx - fy * bend) * len, py + (fy + fx * bend) * len];
+  };
+  // The skin, then ragged locks all along both edges.
+  let coat = bone(p), hair = "";
+  s.forEach(([, , w], i) => { if (w > 2.5) for (const v of [-1, 1]) { const len = shag * (0.7 + r() * 0.7), [x, y, tx, ty] = lock(i, v * 0.86, len, 0.4), [fx, fy] = flow[i], h = Math.min(w * 0.5, 4.6); coat += `M${n(x - fx * h)} ${n(y - fy * h)}L${n(tx)} ${n(ty)}L${n(x + fx * h)} ${n(y + fy * h)}Z`; } });
+  for (let k = 0; k < hairs; k++) {
+    const i = Math.floor(r() * s.length), v = r() * 1.9 - 0.95, len = shag * (0.55 + r() * 0.6);
+    if (s[i][2] < 3) continue;
+    const [x, y, tx, ty] = lock(i, v, len, 0.12), [fx, fy] = flow[i], c = (r() - 0.5) * 5;
+    hair += `M${n(x)} ${n(y)}Q${n((x + tx) / 2 - fy * c)} ${n((y + ty) / 2 + fx * c)} ${n(tx)} ${n(ty)}`;
+  }
+  return [coat, hair];
+}
+
+/** A wolf cut in black with every hair scratched out in white. Its fur, tail and breath never stop moving. */
+export const wolf = (() => {
+  const S = Math.sin, T = Math.PI * 2;
+  const fur = (parts: string[][], extra = "") => `<path class="pelt" d="${parts.map((q) => q[0]).join("")}"/><path class="hair" d="${parts.map((q) => q[1]).join("")}"/>${extra}`;
+  const limb = (p: Pt[], seed: number) => { const [x, y] = p.at(-1)!; return [bone(p), pelt(p.slice(0, -1), 1, 5, seed, 0, 10)[1] + [0, 3, 6].map((k) => `M${n(x - 3 + k)} ${n(y - 1)}l2 3`).join("")]; };
+  const head = (x: number, y: number) => {
+    const bones: Pt[][] = [[[120, 27, 14], [140, 23, 9.5], [156, 21, 5], [172, 18, 3.4]], [[128, 34, 9], [146, 29, 4.5], [164, 25, 2.4]], [[126, 17, 6.5], [108, 3, 4.4], [90, -6, 0.6]], [[133, 14, 6], [120, -8, 4], [108, -22, 0.6]]];
+    return `<g transform="translate(${n(x)} ${n(y)})"><g class="head"><path class="pelt" d="${bones.map((b) => bone(b)).join("")}"/>
+      <path class="hair" d="M122 15Q110 5 98-2M125 19Q113 11 103 4M130 11Q121-4 113-14M118 20q-7 5-8 13M113 24q-6 6-6 13M122 34q-6 5-8 12M116 32q-5 6-5 12M130 38q-6 5-7 11M138 36q-4 4-5 9M126 26q-6 3-9 9M150 15l4 0M157 14l4 0M164 14l3 0M147 31l5-1M155 28l4-1"/>
+      <path class="lit" d="M133 22C138 14.5 146 15 153 20.5C148 20 146 23.5 141 23C138 22.7 136 21.5 133 22Z"/><path fill="none" class="hair" d="M129 17Q139 8 151 14"/><path class="ink" d="M142 17.5q4 0.5 4 4q-4 1.5-5-0.5z"/></g></g>`;
+  };
+  const stand = gallop((p) => {
+    const b = S(p * T) * 1.3, w = p * T, q = (k: number, a: number) => S(w - k) * a;
+    return fur([limb([[100, 78, 9], [99, 106, 5], [96, 133, 4], [105, 138, 3.4]], 3), limb([[60, 76, 13], [66, 100, 6.5], [54, 117, 4.2], [58, 134, 3.6], [67, 138, 3]], 4)])
+      + fur([pelt([[34, 70, 8], [10, 70 + q(0.4, 3), 12], [-14, 84 + q(1, 5), 15], [-24 + q(1.6, 4), 110, 15], [-6 + q(2.2, 7), 130 + q(2.2, 3), 11], [22 + q(2.8, 11), 127 + q(2.8, 9), 1]], 1, 13, 7, w, 46)])
+      + fur([limb([[114, 78, 11], [118, 106, 5.6], [115, 133, 4.4], [125, 138, 3.6]], 1), limb([[46, 78, 17], [51, 102, 8.5], [36, 118, 4.8], [40, 135, 4], [50, 138, 3.4]], 2),
+        pelt([[42, 74, 17], [76, 72 - b * 0.5, 15 + b * 0.4], [108, 66 - b, 21 + b * 0.6]], -1, 9, 5, w, 58), pelt([[108, 76, 22 + b * 0.5], [118, 52 - b, 20], [127, 28 - b, 13]], -1, 14, 6, w, 58)]) + head(0, -b);
+  });
+  const run = gallop((p) => {
+    const w = p * T, up = S(w) * 5, d = -S(w) * 4;
+    return fur([limb(leg(108, 80 + d, p + 0.13, 30, 32, 9), 3), limb(leg(54, 80 + up, p + 0.65, 31, 33, 12), 4)])
+      + fur([pelt([[36, 70 + up, 8], [8, 62 + S(w - 0.8) * 7, 13], [-24, 60 + S(w - 1.7) * 11, 15], [-60, 54 + S(w - 2.6) * 16, 1]], 1, 13, 7, w * 2, 46)])
+      + fur([limb(leg(114, 82 + d, p, 30, 32, 11), 1), limb(leg(46, 80 + up, p + 0.52, 31, 33, 16), 2),
+        pelt([[42, 74 + up, 17], [78, 70, 14], [110, 70 + d, 21]], -1, 11, 5, w * 2, 58), pelt([[110, 76 + d, 21], [122, 56 + d, 19], [130, 36 + d, 13]], -1, 15, 6, w * 2, 58)]) + head(3, 8 + d);
+  });
+  return svg("-78 -44 262 188", `<g class="stand">${stand}</g><g class="run">${run}</g>`);
 })();
 
 export const dove = svg("-10 -30 140 130", beast([[[16, 54, 4], [48, 48, 12], [80, 38, 10], [94, 30, 8]], [[94, 30, 7], [112, 33, 1.5]], [[18, 54, 7], [-6, 62, 6], [-8, 60, 5]]], "#fffaf0", "var(--deep)", `<g class="wing">${beast([[[60, 42, 11], [44, 6, 13], [16, -20, 2]], [[54, 40, 9], [26, 12, 10], [-2, 4, 2]]], "#fffaf0", "var(--deep)", "", 3)}</g>${eye(95, 28, INK, 2.2)}`, 3));

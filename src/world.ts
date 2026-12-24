@@ -1,6 +1,6 @@
 // Everything around the globe: the painting, the creatures you can poke, and the weather.
 import { bird, burst, cat, deer, fawn } from "./art.ts";
-import { bells, cross, dove, fox, parsley, sleigh, thread } from "./cast.ts";
+import { bells, cross, dove, wolf, parsley, sleigh, thread } from "./cast.ts";
 import { filmStatic, LAND, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
 import { chime } from "./sound.ts";
 import type { Theme } from "./theme.ts";
@@ -31,8 +31,9 @@ export function sprinkle(x: number, y: number, count = 9, spread = 60) {
   for (let i = 0; i < count; i++) sparkle(x + (Math.random() - 0.5) * spread, y + (Math.random() - 0.5) * spread, 16 + Math.random() * 24, COLORS[i % 4]);
 }
 
-type Creature = "deer" | "bird" | "cat" | "star" | "fawn" | "moon" | "sleigh" | "fox" | "bell";
-const HERD = [["#8a5a3a", true], ["#c99a5e", false], ["#f6efe0", true], ["#a8462f", true], ["#6a4636", true]] as const;
+type Creature = "deer" | "bird" | "cat" | "star" | "fawn" | "moon" | "sleigh" | "wolf" | "bell";
+/** Two herds from two old cards: one dry-brushed and trailing stars, one cut from flat bright paper. */
+const HERDS = [[["#2a1a3a", true], ["#a8791f", true], ["#fffaf0", true]], [["#d9a21b", false], ["#d11a62", true], ["#ee5a2c", false]]] as const;
 
 /** Snow falling in front of the picture. A gust fills the whole screen for a few seconds. */
 class Weather {
@@ -83,8 +84,8 @@ class Weather {
   }
 }
 
-/** A fox, and where it stands in the painting (in the painting's own units). */
-type Fox = { el: HTMLElement; x: number; y: number; size: number; move?: Animation; timers: number[] };
+/** A wolf, and where it stands in the painting (in the painting's own units). */
+type Wolf = { el: HTMLElement; x: number; y: number; size: number; move?: Animation; timers: number[] };
 const HOUSES = [[655, 505], [1318, 510], [915, 494]];
 
 export class World {
@@ -92,8 +93,9 @@ export class World {
   private land = el("land");
   private weather = new Weather();
   private herdAt = 0;
+  private herds = 0;
   private painted?: Theme;
-  private pack: Fox[] = [];
+  private pack: Wolf[] = [];
   private look = { x: 0, y: 0, tx: 0, ty: 0 };
   private clock = 0;
   private spot = { x: 0, y: 0, r: 0, ground: 0 };
@@ -108,12 +110,12 @@ export class World {
     }
     const hung = el("bells");
     hung.append(...bells.map((b) => this.creature("bell", b, "bell")));
-    for (const [x, y, size] of [[640, 668, 140], [716, 680, 78]]) { const f: Fox = { el: this.creature("fox", fox, "fox"), x, y, size, timers: [] }; f.el.style.width = `${size / 20}%`; this.pack.push(f); this.stand(f, 1); }
+    for (const [x, y, size] of [[640, 676, 190], [1296, 752, 128]]) { const f: Wolf = { el: this.creature("wolf", wolf, "wolf"), x, y, size, timers: [] }; f.el.style.width = `${size / 20}%`; this.pack.push(f); this.stand(f, x > LAND.w / 2 ? -1 : 1); }
     this.land.append(this.creature("fawn", fawn, "fawn"), ...this.pack.map((f) => f.el));
     const moon = this.creature("moon", "", "moon");
     moon.firstElementChild!.append(paintMoon(false), paintMoon(true));
     this.root.append(moon, arc,
-      this.creature("sleigh", `${sleigh}<svg class="reins" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C90 10 130 30 190 20S330 34 400 14" fill="none" stroke="#e9b949" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>${deer("#8a5a3a")}${deer("#a8764a")}`, "sleigh"),
+      this.creature("sleigh", sleigh, "sleigh"),
       this.land, this.creature("bird", dove, "bird one"), this.creature("bird", bird("#b8202e", "#8f1622"), "bird two"), this.creature("bird", dove, "bird three"), this.creature("cat", cat, "cat"), hung);
     document.body.prepend(this.root);
     document.getElementById("stage")!.after(this.weather.canvas, el("corner tl", thread), el("corner tr", thread), el("corner bl", parsley), el("corner br", parsley));
@@ -135,6 +137,7 @@ export class World {
       often(2500, 14_000, () => this.herd());
       often(4500, 9_000, () => this.shoot(innerWidth * (0.3 + Math.random() * 0.6), innerHeight * (0.05 + Math.random() * 0.16)));
       often(7000, 8_500, () => this.wander());
+      often(5000, 19_000, () => { const f = this.pack[0]; if (!f.move) this.howl(f.el); });
     }
   }
 
@@ -154,14 +157,14 @@ export class World {
     document.querySelectorAll(".corner").forEach((e) => shift(e, 60));
   }
 
-  private stand(f: Fox, face: number) {
+  private stand(f: Wolf, face: number) {
     f.el.style.left = `${((f.x - f.size / 2) / LAND.w) * 100}%`;
-    f.el.style.top = `${((f.y - f.size * 0.77) / LAND.h) * 100}%`;
+    f.el.style.top = `${((f.y - f.size * 0.7) / LAND.h) * 100}%`;
     f.el.style.transform = `scaleX(${face})`;
   }
 
-  /** Sends a fox bounding to a place in the painting, leaving paw prints. */
-  private run(f: Fox, x: number, y: number, delay = 0) {
+  /** Sends a wolf bounding to a place in the painting, leaving paw prints. */
+  private run(f: Wolf, x: number, y: number, delay = 0) {
     if (calm.matches) { this.stand(Object.assign(f, { x, y }), 1); return; }
     const box = f.el.getBoundingClientRect(), land = this.land.getBoundingClientRect(), k = LAND.w / land.width;
     f.timers.forEach(clearTimeout);
@@ -192,7 +195,7 @@ export class World {
     this.call((x - land.left) * k, y);
   }
 
-  private call(x: number, y: number) { this.pack.forEach((f, i) => this.run(f, x + (i ? (Math.random() < 0.5 ? -100 : 100) : 0), y + i * 14, i * 220)); }
+  private call(x: number, y: number) { this.pack.forEach((f, i) => this.run(f, x + (i ? (Math.random() < 0.5 ? -130 : 130) : 0), y + i * 14, i * 220)); }
 
   /** A shooting star. */
   private shoot(x: number, y: number) {
@@ -282,8 +285,9 @@ export class World {
   poke(c: HTMLElement, x: number, y: number) {
     const kind = c.dataset.critter as Creature, body = c.querySelector<HTMLElement>(".body")!;
     sprinkle(x, y);
-    chime(kind === "cat" ? "meow" : kind === "bird" ? "tweet" : kind === "bell" ? "bell" : "poke");
+    chime(kind === "cat" ? "meow" : kind === "bird" ? "tweet" : kind === "bell" ? "bell" : kind === "wolf" ? "howl" : "poke");
     if (kind === "deer" || kind === "fawn") this.herd();
+    if (kind === "wolf") this.howl(c);
     if (kind === "moon") { c.classList.add("awake"); setTimeout(() => c.classList.remove("awake"), 2600); }
     if (calm.matches) return;
     const to = (...list: string[]): Keyframe[] => ["none", ...list, "none"].map((transform) => ({ transform }));
@@ -295,20 +299,26 @@ export class World {
       fawn: to("translateY(-40px) rotate(-8deg)", "none", "translateY(-22px) rotate(6deg)"),
       deer: to("translateY(-90px) rotate(-14deg)"),
       sleigh: to("translateY(-50px) rotate(-10deg)", "translateY(20px) rotate(8deg)"),
-      fox: to("rotate(-9deg) translateY(-4px)", "translateY(-46px) rotate(6deg)", "translateY(3px) scale(1.05,.92)"),
+      wolf: to("scale(1.02,.97)", "scale(.98,1.03)"),
       bell: to("rotate(24deg)", "rotate(-20deg)", "rotate(14deg)", "rotate(-9deg)", "rotate(4deg)"),
     };
     body.animate(moves[kind], { duration: kind === "bird" || kind === "bell" ? 1500 : 900, easing: "ease-in-out" });
-    c.querySelector(".held")?.animate([{ transform: "none" }, { transform: "rotate(360deg) scale(1.15)" }, { transform: "rotate(720deg)" }], { duration: 1300, easing: "ease-out" });
+  }
+
+  /** A wolf throws its head back, the rest of the pack joins in, and the moon opens its eyes. */
+  private howl(first: HTMLElement) {
+    this.pack.forEach((f) => setTimeout(() => { f.el.classList.add("howl"); setTimeout(() => f.el.classList.remove("howl"), 2300); }, f.el === first ? 0 : 450));
+    const moon = this.root.querySelector(".moon")!;
+    setTimeout(() => { moon.classList.add("awake"); setTimeout(() => moon.classList.remove("awake"), 2600); }, 700);
   }
 
   /** A few deer bound across the meadow. */
   herd() {
     if (calm.matches || performance.now() - this.herdAt < 4000) return;
     this.herdAt = performance.now();
-    const left = Math.random() < 0.5, picks = [...HERD].sort(() => Math.random() - 0.5).slice(0, 3);
+    const left = Math.random() < 0.5, kind = this.herds++ % 2, picks = HERDS[kind];
     picks.forEach(([color, antlers], i) => {
-      const d = this.creature("deer", deer(color, antlers), "deer");
+      const d = this.creature("deer", deer(color, antlers, kind ? "flat" : "brushed"), "deer");
       this.land.append(d);
       const w = this.land.clientWidth, size = d.clientWidth, hops = 7, frames: Keyframe[] = [];
       for (let k = 0; k <= hops * 2; k++) {
@@ -316,7 +326,7 @@ export class World {
         frames.push({ transform: `translate(${left ? x : w - x - size}px, ${up ? -size * 0.42 : 0}px) scaleX(${left ? 1 : -1}) rotate(${up ? 0 : k % 4 ? 9 : -9}deg)`, easing: up ? "ease-in" : "ease-out" });
       }
       d.style.setProperty("--gait", "1.03s");
-      for (let k = 1; k < hops; k++) setTimeout(() => { const b = d.getBoundingClientRect(); if (d.isConnected) this.puff(b.left + b.width / 2, b.bottom, "snow", 8); }, i * 420 + (k / hops) * 7200);
+      for (let k = 1; k < hops; k++) setTimeout(() => { const b = d.getBoundingClientRect(); if (!d.isConnected) return; this.puff(b.left + b.width / 2, b.bottom, "snow", 8); sprinkle(left ? b.left : b.right, b.top + b.height * 0.55, 6, 46); }, i * 420 + (k / hops) * 7200);
       d.animate(frames, { duration: 7200, delay: i * 420, fill: "both" }).onfinish = () => d.remove();
     });
   }
