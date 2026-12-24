@@ -81,7 +81,7 @@ export const metre = (y: number) => Math.max(8, (y - 335) * 0.155);
 export const air = (y: number) => 0.2 * Math.max(0, Math.min(1.3, (900 - y) / 360));
 
 export function paintLand(t: Theme, night: boolean) {
-  const { w: W, h: H, ground: Y } = LAND, S = innerWidth > 800 ? Math.max(1, Math.min(1.5, devicePixelRatio)) : 1, [c, g] = canvas(W * S, H * S), r = seeded(77), p = palette(t, night), { dry, block, dot } = brushes(g, r);
+  const { w: W, h: H, ground: Y } = LAND, S = Math.max(1, Math.min(innerWidth > 800 ? 1.5 : 1.25, devicePixelRatio)), [c, g] = canvas(W * S, H * S), r = seeded(77), p = palette(t, night), { dry, block, dot } = brushes(g, r);
   const ridge = (y: number, a: number, f: number, o: number): XY[] => { const e: XY[] = [[-20, H], [-20, y]]; for (let x = 0; x <= W; x += 40) e.push([x, y + Math.sin(x * f + o) * a + Math.sin(x * f * 2.7 + o) * a * 0.3]); e.push([W + 20, H]); return e; };
 
   g.scale(S, S);
@@ -141,16 +141,16 @@ export function paintLand(t: Theme, night: boolean) {
 
   // Everything behind the clearing is one soft watercolour: houses and trees go through the same damp paper together.
   {
-    const k = 0.62, [small, d] = canvas(W * k, Y * k), [tile, q] = canvas(48, 48);
+    const k = S > 1 ? S * 0.84 : 0.95, [small, d] = canvas(W * k, Y * k), [tile, q] = canvas(48, 48);
     d.imageSmoothingQuality = g.imageSmoothingQuality = "high";
     d.drawImage(c, 0, 0, W * S, Y * S, 0, 0, W * k, Y * k);
     g.clearRect(0, 0, W, Y);
     g.drawImage(small, 0, 0, W, Y);
-    g.globalAlpha = 0.45; g.drawImage(small, 1.2, 0.9, W, Y);
+    g.globalAlpha = 0.2; g.drawImage(small, 0.7, 0.5, W, Y);
     // Pigment pools in some places and thins to paper in others.
     for (let x = 0; x < 48; x++) for (let y = 0; y < 48; y++) { q.globalAlpha = r() ** 2 * 0.62; q.fillStyle = r() < 0.62 ? p.snow : p.deep; q.fillRect(x, y, 1, 1); }
     g.globalCompositeOperation = "source-atop";
-    for (const [size, alpha] of [[1900, 0.5], [620, 0.38]]) { g.globalAlpha = alpha; for (let x = 0; x < W; x += size) g.drawImage(tile, 1, 1, 46, 46, x, 0, size, size); }
+    for (const [size, alpha] of [[1900, 0.36], [620, 0.24]]) { g.globalAlpha = alpha; for (let x = 0; x < W; x += size) g.drawImage(tile, 1, 1, 46, 46, x, 0, size, size); }
     g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
   }
 
@@ -221,9 +221,9 @@ export function sprays() {
     g.translate((n & 1) * s + s / 2, (n >> 1) * s + s - 4);
     const bend = (r() - 0.5) * 46, spine = (u: number): XY => [bend * u * u, -u * (s - 34)];
     for (let i = 0; i < 26; i++) { const u = r() * 0.8, [x, y] = spine(u), w = 17 + (1 - u) * 27; g.globalAlpha = 0.24 + r() * 0.3; g.fillStyle = ["#9a9a9a", "#b4b4b4", "#848484"][i % 3]; g.beginPath(); for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283, q = w * (0.7 + r() * 0.55); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * 1.1); } g.fill(); }
-    for (let i = 0; i < 135; i++) {
-      const u = r() ** 0.85, [x, y] = spine(u), side = i & 1 ? 1 : -1, len = (30 + 62 * (1 - u * 0.75)) * (0.6 + r() * 0.6), a = -Math.PI / 2 + side * (0.42 + r() * 0.62) * (1 - u * 0.45), v = Math.floor(122 + r() * 112);
-      const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len, fat = 2.4 + r() * 3.4, nx = -Math.sin(a) * fat, ny = Math.cos(a) * fat;
+    for (let i = 0; i < 180; i++) {
+      const u = r() ** 0.85, [x, y] = spine(u), side = i & 1 ? 1 : -1, len = (30 + 62 * (1 - u * 0.75)) * (0.6 + r() * 0.6), a = -Math.PI / 2 + side * (0.42 + r() * 0.62) * (1 - u * 0.45), v = Math.floor(108 + r() * 138);
+      const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len, fat = 1.8 + r() * 2.6, nx = -Math.sin(a) * fat, ny = Math.cos(a) * fat;
       g.globalAlpha = 0.42 + r() * 0.45; g.fillStyle = `rgb(${v},${v},${v})`;
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + ex) / 2 + nx * 2, (y + ey) / 2 + ny * 2 + 4, ex, ey); g.quadraticCurveTo((x + ex) / 2 - nx, (y + ey) / 2 - ny + 4, x, y); g.fill();
     }
@@ -231,8 +231,8 @@ export function sprays() {
   }
   g.globalAlpha = 1;
   // Pressed through a smaller sheet, so every stroke dries with a soft edge.
-  const [small, d] = canvas(s * 0.8, s * 0.8);
-  d.imageSmoothingQuality = "high"; d.drawImage(c, 0, 0, s * 0.8, s * 0.8);
+  const [small, d] = canvas(s * 1.4, s * 1.4);
+  d.imageSmoothingQuality = "high"; d.drawImage(c, 0, 0, s * 1.4, s * 1.4);
   return small;
 }
 

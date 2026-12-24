@@ -61,15 +61,21 @@ button { cursor: pointer; }
 @keyframes twinkle { from { opacity: 0.55; scale: 0.8; } to { opacity: 1; scale: 1.06; } }
 @keyframes sway { from { rotate: -4deg; } to { rotate: 4deg; } }
 .cat { width: clamp(4.4rem, 6.6vw, 6.2rem); top: 30%; left: 0; animation: fly 58s linear -31s infinite reverse; }
-.cat .fur { fill: #2a2231; stroke: none; } .cat .fur path[stroke-width] { fill: none; stroke: #2a2231; stroke-linecap: round; } .cat .fur g path[stroke-width] { stroke: #544a60; }
+.cat .fur { fill: #1d1724; } .cat .fur .far { fill: #3b3247; }
 /* A pale cut-paper edge keeps black fur readable against the night. */
-.cat .edge { fill: #cdbfe0; stroke: #cdbfe0; stroke-width: 3.4; stroke-linejoin: round; stroke-linecap: round; } .cat .edge path[stroke-width] { fill: none; } .cat .edge path[stroke-width="14"] { stroke-width: 17; } .cat .edge path[stroke-width="13"] { stroke-width: 16; } .cat .edge path[stroke-width="12"] { stroke-width: 15; } .cat .edge path[stroke-width="11"] { stroke-width: 14; } .cat .edge path[stroke-width="9"] { stroke-width: 12; }
-.cat .wing { transform-box: view-box; transform-origin: 131px 86px; animation: flutter 0.7s steps(5) infinite alternate; }
-.cat .tail { transform-box: view-box; transform-origin: 194px 82px; animation: sway 1.4s steps(6) infinite alternate; }
-.cat svg { animation: glide 3.2s ease-in-out infinite alternate; }
-.cat .star { transform-box: fill-box; transform-origin: center; animation: twinkle 1.8s steps(5) infinite alternate; } .cat .star:nth-of-type(2n) { animation-delay: -0.9s; }
+.cat .edge { fill: #d6cae6; stroke: #d6cae6; stroke-width: 3; stroke-linejoin: round; }
+/* One slow leap: stretched out at the top, legs gathered under it at the bottom. */
+.cat { --leap: 1.5s ease-in-out infinite alternate; }
+.cat svg { animation: leap var(--leap); }
+.cat .front, .cat .hind, .cat .tail, .cat .wing { transform-box: view-box; }
+.cat .front { transform-origin: 94px 104px; animation: reach var(--leap); } .cat .hind { transform-origin: 180px 98px; animation: push var(--leap); } .cat .far { animation-delay: -0.28s; }
+.cat .tail { transform-origin: 184px 83px; animation: wag 0.75s ease-in-out infinite alternate; }
+.cat .wing { transform-origin: 131px 86px; animation: flutter 0.7s ease-in-out infinite alternate; }
+@keyframes leap { from { transform: translateY(-16%) rotate(4deg); } to { transform: translateY(14%) rotate(-5deg); } }
+@keyframes reach { from { transform: rotate(8deg); } to { transform: rotate(-64deg); } }
+@keyframes push { from { transform: rotate(-8deg); } to { transform: rotate(66deg); } }
+@keyframes wag { from { transform: rotate(-13deg); } to { transform: rotate(17deg); } }
 @keyframes flutter { from { transform: rotate(-5deg); } to { transform: rotate(16deg) scaleY(0.72); } }
-@keyframes glide { from { transform: translateY(-5%) rotate(-3deg); } to { transform: translateY(5%) rotate(4deg); } }
 /* Sizes follow metre() in painting.ts: a stag is two metres to the tips of its antlers, a fawn just over one. */
 .deer { left: 0; top: 48.6%; width: 4.7%; }
 .step { display: none; } .step.on { display: inline; }

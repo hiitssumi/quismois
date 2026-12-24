@@ -51,7 +51,7 @@ function brushed(shader: { fragmentShader: string }) {
 function soaked(shader: { fragmentShader: string }) {
   brushed(shader);
   shader.fragmentShader = shader.fragmentShader.replace("(bh(floor(bp * .8)) - .5) * .045);", `$&
-    gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * .62 + .32, .16 + .5 * smoothstep(.4, .78, bn(bp * .033 + 3.) * .7 + bn(bp * .11) * .3));`);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * .62 + .32, .08 + .34 * smoothstep(.4, .78, bn(bp * .033 + 3.) * .7 + bn(bp * .11) * .3));`);
 }
 
 const drawn = (width: number, color: string) => new THREE.ShaderMaterial({
@@ -298,7 +298,7 @@ function foliage(style: TreeStyle) {
   }
   // Painted twice: the needles themselves, then a thin wet pass over their edges that bleeds into whatever is behind.
   const sprayed = mergeGeometries(cards), paintbox = { map: sprayMap, vertexColors: true, side: THREE.DoubleSide };
-  const needles = new THREE.Mesh(sprayed, flat("#ffffff", { ...paintbox, alphaTest: 0.26, alphaToCoverage: true })), bleed = new THREE.Mesh(sprayed, flat("#ffffff", { ...paintbox, transparent: true, depthWrite: false, opacity: 0.6 }));
+  const needles = new THREE.Mesh(sprayed, flat("#ffffff", { ...paintbox, alphaTest: 0.26, alphaToCoverage: true })), bleed = new THREE.Mesh(sprayed, flat("#ffffff", { ...paintbox, transparent: true, depthWrite: false, opacity: 0.35 }));
   for (const m of [needles, bleed]) m.material.onBeforeCompile = soaked;
   // Lights and ornaments land on this, just outside the needles.
   const hull = feather ? new THREE.Mesh(new THREE.ConeGeometry(WIDE * 1.06, TOP - BOTTOM + 0.05, 32).translate(0, (TOP + BOTTOM) / 2 + 0.05, 0), mat) : new THREE.Mesh(geo, mat);
