@@ -382,7 +382,12 @@ async function hangPicture() {
     if (!blob || slug !== at) return;
     const res = await fetch(`/api/trees/${at}/card.jpg`, { method: "POST", headers: { "content-type": "image/jpeg", authorization: `Bearer ${key}` }, body: blob });
     if (res.ok && tree && slug === at) { tree.card = ((await res.json()) as { card: number }).card; showPicture(); }
-  } catch { /* The link still works, with the site's own picture. */ } finally { painting = ""; }
+  } catch { /* The link still works, with the site's own picture. */ } finally { painting = ""; if (slug === at) shareReady(); }
+}
+/** Chat apps remember the first picture they see for a link, so the link waits until its picture is up. */
+function shareReady() {
+  document.getElementById("share")?.removeAttribute("inert");
+  if (!tree?.card) document.getElementById("postcard")?.replaceChildren();
 }
 function showPicture() {
   const spot = document.getElementById("postcard");
@@ -398,17 +403,18 @@ function sharePanel(planted = false) {
     heading("h2", planted ? "Your tree is planted" : "Share your tree"),
     h("p", {}, "Send this link to friends. Each gift lights a candle, and twelve light the whole tree. After that they climb to a peak around it."),
     h("output", { class: "link" }, link.replace(/^https?:\/\//, "")),
-    h("div", { class: "actions" },
+    h("div", { class: "actions", id: "share", inert: planted && Boolean(stage) },
       copier("Copy link", link, "main"),
       h("a", { class: "plain", target: "_blank", rel: "noopener", href: `https://wa.me/?text=${encodeURIComponent(text)}` }, "WhatsApp"),
       native && h("button", { class: "plain", onclick: () => void navigator.share({ text: text.replace(` ${link}`, ""), url: link }).catch(() => {}) }, "More")),
-    h("figure", { id: "postcard" }),
+    h("figure", { id: "postcard" }, planted && Boolean(stage) && h("figcaption", {}, "Painting the picture for your link…")),
     h("div", { class: "note" },
       h("h3", {}, "Keep your key"),
       h("p", {}, "Only this browser can open your gifts right now. Save your private link to open them on another device, or in case you clear your history. Don't share it."),
       copier("Copy private link", `${link}#key=${keys()[slug] ?? ""}`, "plain")),
     h("button", { class: "text", onclick: () => { treePanel(); settle(); } }, "Back to my tree"));
   showPicture();
+  if (planted) setTimeout(shareReady, 10_000);
 }
 
 // ---------- leaving a gift ----------
