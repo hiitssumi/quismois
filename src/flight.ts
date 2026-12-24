@@ -48,16 +48,22 @@ export class Flight {
   /** Everyone leaps higher for a moment. */
   cheer() { this.glee = 1; }
 
+  /** Where the top of the globe is. On phones they fly in the gap between it and the moon. */
+  dome = 0;
+  private low = 0;
+
   /** The flowing line they follow: long curves with a smaller ripple in them, so no two bends are alike. */
   private spot(x: number): Spot {
-    const H = innerHeight, small = innerWidth < 800, rise = small ? 20 : 34, long = small ? 46 : 74;
-    const line = (v: number) => Math.max(small ? 100 : 98, H * (small ? 0.14 : 0.125)) + rise * Math.sin(v / long) + rise * 0.32 * Math.sin(v / (long * 0.53) + 1.3);
+    const H = innerHeight, small = innerWidth < 800, rise = small ? 13 : 34, long = small ? 46 : 74;
+    const line = (v: number) => (small ? this.low : Math.max(98, H * 0.125)) + rise * Math.sin(v / long) + rise * 0.32 * Math.sin(v / (long * 0.53) + 1.3);
     return { x, y: line(x), tilt: (Math.atan((line(x + 5) - line(x - 5)) / 10) * 180 * 0.8) / Math.PI };
   }
 
   tick(still = false) {
     const t = (performance.now() - this.born) / 1000, dt = Math.min(0.1, t - this.last), W = innerWidth, small = W < 800;
     this.last = t;
+    const line = Math.min(172, Math.max(100, this.dome + 8));
+    this.low = this.low && !still ? this.low + (line - this.low) * Math.min(1, dt * 2) : line;
     if (Number.isNaN(this.x)) this.x = still ? W * 0.55 : W * (small ? 0.1 : 0.34);
     if (!still) this.x += dt * (small ? 28 : 52) * (1 + 0.25 * Math.sin(t * 0.5));
     if (this.x > W + 230) { this.rest += dt; if (this.rest < 5) return; this.rest = 0; this.x = small ? -190 : -320; }

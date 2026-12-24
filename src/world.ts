@@ -282,6 +282,7 @@ export class World {
     // Always deep enough for the snow to reach the bottom of the screen.
     const w = Math.max(innerWidth * 1.45, 1150, ((innerHeight - ground + 16) * LAND.w) / (LAND.h - LAND.ground)), css = document.documentElement.style;
     this.spot = { x: centre, y: middle, r: radius, ground };
+    this.flight.dome = middle - radius;
     const next = [w, centre - w / 2, ground - (LAND.ground / LAND.w) * w, centre, middle, radius].map((v) => `${v.toFixed(1)}px`);
     ["--lw", "--lx", "--ly", "--gx", "--gy", "--gr"].forEach((k, i) => { if (css.getPropertyValue(k) !== next[i]) css.setProperty(k, next[i]); });
   }

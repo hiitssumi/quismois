@@ -257,7 +257,7 @@ article .from { text-align: right; }
   .fawn { left: 55%; }
   .bells { display: none; }
   .corner.bl, .corner.br { display: none; }
-  .moon { --m: 4.6rem; left: calc(100% - 5.2rem); top: 4rem; }
+  .moon { --m: 2.9rem; left: calc(100% - 3.9rem); top: max(4.5rem, calc(env(safe-area-inset-top) + 3.6rem)); }
   .groovy { padding-inline: 2.3rem; }
   .words.big { font-size: 1.05em; }
   .page .groovy { padding: 5.2rem 2.7rem; }
@@ -349,3 +349,4 @@ nav button:active, .chips label:active span, .swatches label:active > :last-chil
 @media (max-width: 345px) { header { padding-inline: 0.7rem; } .wordmark { font-size: 1.05rem; -webkit-text-stroke-width: 5px; } nav { gap: 0.15rem; } nav button { padding: 0 0.32rem; font-size: 0.82rem; } }
 #flat { position: fixed; z-index: 1; cursor: pointer; transform-origin: 50% 88%; touch-action: pan-y; }
 @media (max-width: 559px) and (max-height: 800px) { body:not(.tucked) #tip { display: none; } }
+@media (max-width: 559px) and (min-height: 660px) { main { padding-top: 8.2rem; } }
