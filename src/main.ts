@@ -14,6 +14,7 @@ import { designOf } from "./paper.ts";
 import { applyTheme, themeOf } from "./theme.ts";
 import { chime, snowfall, toggleMusic, toggleSound } from "./sound.ts";
 import { FlatGlobe, type Globe } from "./flat.ts";
+import { curlyCross } from "./scrollwork.ts";
 import { sprinkle, World } from "./world.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -108,6 +109,7 @@ function tuck(away: boolean, still = false) {
 envelope.addEventListener("click", () => tuck(false));
 // A tiny cross worked into the corner of the card's own border.
 const cross = h("button", { type: "button", class: "fold", "aria-label": "Fold the card back into its letter", title: "Fold away", onclick: () => tuck(true) });
+cross.innerHTML = curlyCross;
 panel.after(cross);
 const pinCross = () => { cross.style.left = `${panel.offsetLeft + panel.offsetWidth}px`; cross.style.top = `${panel.offsetTop}px`; };
 new ResizeObserver(pinCross).observe(panel);

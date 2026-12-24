@@ -1,6 +1,7 @@
 // The tree's colour sets the colour of the whole world. Gold, snow and red stay put,
 // so every version still looks like Christmas.
 import type { TreeStyle } from "../shared/options.ts";
+import { scrollwork } from "./scrollwork.ts";
 
 /** h: the land's hue. h2: the hue the top of the sky drifts to. c: how strong the colour is. */
 export type Theme = { h: number; h2: number; c: number; accent: string; band: string };
@@ -16,7 +17,7 @@ export const THEMES: Record<TreeStyle["color"], Theme> = {
 };
 export const themeOf = (color: TreeStyle["color"]) => THEMES[color] ?? THEMES.moss;
 
-/** Checkered border of hand-cut stars for the panels, as a border image. */
+/** Checkered border of hand-cut stars, for the tag in link pictures. */
 export function frame(t: Theme) {
   const dark = `oklch(0.24 ${t.c * 0.8} ${t.h2})`, light = `oklch(0.6 ${t.c * 1.3} ${t.h})`;
   let out = "";
@@ -32,5 +33,5 @@ export function frame(t: Theme) {
 
 export function applyTheme(color: TreeStyle["color"]) {
   const t = themeOf(color), root = document.documentElement.style;
-  for (const [k, v] of Object.entries({ "--h": t.h, "--h2": t.h2, "--c": t.c, "--accent": t.accent, "--frame": frame(t) })) root.setProperty(k, String(v));
+  for (const [k, v] of Object.entries({ "--h": t.h, "--h2": t.h2, "--c": t.c, "--accent": t.accent, "--frame": scrollwork(t) })) root.setProperty(k, String(v));
 }
