@@ -12,7 +12,7 @@ import { paintPaper } from "./build.ts";
 import { leapCard, letterPage, restyle } from "./card.ts";
 import { designOf } from "./paper.ts";
 import { applyTheme, themeOf } from "./theme.ts";
-import { chime, toggleMusic } from "./sound.ts";
+import { chime, snowfall, toggleMusic, toggleSound } from "./sound.ts";
 import type { Stage } from "./stage.ts";
 import { sprinkle, World } from "./world.ts";
 
@@ -74,10 +74,44 @@ function toast(text: string) {
 }
 
 function show(...kids: Child[]) {
+  if (mode === "gift") tuck(false);
   panel.replaceChildren(...kids.filter((c): c is Node | string => Boolean(c)));
   panel.scrollTop = 0;
   queueMicrotask(() => tried(""));
 }
+const envelope = $("letter"), quiet = matchMedia("(prefers-reduced-motion: reduce)");
+let tucked = false;
+/** Folds the card into its letter, or lets it spring out again, so the forest can be enjoyed on its own. */
+function tuck(away: boolean, still = false) {
+  if (away === tucked) return;
+  tucked = away;
+  envelope.setAttribute("aria-expanded", String(!away));
+  const settleView = () => stage?.focus($("focus"), still);
+  /** The card as a small folded slip lying in the envelope. */
+  const slip = () => { const p = panel.getBoundingClientRect(), e = envelope.getBoundingClientRect(); return `perspective(1200px) translate(${e.left + e.width / 2 - p.left - p.width / 2}px, ${e.top + e.height * 0.35 - p.top - p.height / 2}px) scale(${(e.width * 0.72) / p.width}, ${(e.height * 0.4) / p.height})`; };
+  const root = document.body.classList;
+  if (still || quiet.matches) { root.toggle("tucked", away); settleView(); return; }
+  if (away) {
+    root.add("tucking");
+    panel.animate([{ transform: "perspective(1200px) none" }, { transform: "perspective(1200px) translateY(10px) scale(0.94, 0.5) rotateX(-38deg)", offset: 0.4 }, { transform: slip(), opacity: 1 }], { duration: 620, easing: "cubic-bezier(.5, 0, .3, 1)" }).onfinish = () => { root.remove("tucking"); if (tucked) { root.add("tucked"); settleView(); envelope.focus({ preventScroll: true }); } };
+    return;
+  }
+  chime("gift");
+  root.add("opening");
+  setTimeout(() => {
+    root.remove("tucked");
+    const from = slip();
+    panel.animate([{ transform: from, easing: "cubic-bezier(.2, .7, .3, 1)" }, { transform: "perspective(1200px) translateY(-14px) scale(0.92, 0.46) rotateX(42deg)", offset: 0.5, easing: "cubic-bezier(.3, 1.5, .5, 1)" }, { transform: "perspective(1200px) none" }], { duration: 900 }).onfinish = () => { root.remove("opening"); settle(); };
+    settleView();
+  }, 420);
+}
+envelope.addEventListener("click", () => tuck(false));
+// A tiny cross worked into the corner of the card's own border.
+const cross = h("button", { type: "button", class: "fold", "aria-label": "Fold the card back into its letter", title: "Fold away", onclick: () => tuck(true) });
+panel.after(cross);
+const pinCross = () => { cross.style.left = `${panel.offsetLeft + panel.offsetWidth}px`; cross.style.top = `${panel.offsetTop}px`; };
+new ResizeObserver(pinCross).observe(panel);
+addEventListener("resize", pinCross);
 const settle = () => panel.querySelector<HTMLElement>("h1, h2")?.focus({ preventScroll: true });
 const heading = (tag: "h1" | "h2", text: string) => h(tag, { tabindex: "-1" }, text);
 
@@ -496,6 +530,8 @@ async function route() {
   document.querySelectorAll<HTMLDialogElement>("dialog.leap").forEach((d) => { d.close(); d.remove(); });
   await stage?.putBack();
   const at = location.pathname.match(/^\/t\/([a-z0-9_]{8})\/?$/)?.[1];
+  // The front page opens on the forest alone; a tree opens on its card, because there is something to do.
+  tuck(!at, true);
   if (at) return openTree(at);
   slug = ""; tree = undefined;
   home();
@@ -505,8 +541,8 @@ addEventListener("popstate", () => void route());
 addEventListener("hashchange", () => void route());
 document.querySelector(".wordmark")!.addEventListener("click", go);
 $("help").addEventListener("click", () => $<HTMLDialogElement>("how").showModal());
-$("shake").addEventListener("click", () => { stage?.shake(); world.gust(); chime("shake"); tried("shake"); });
-$("sound").addEventListener("click", (e) => (e.currentTarget as HTMLElement).setAttribute("aria-pressed", String(toggleMusic())));
+$("shake").addEventListener("click", () => { stage?.shake(); world.gust(); snowfall(); tried("shake"); });
+for (const [id, toggle] of [["sound", toggleSound], ["music", toggleMusic]] as const) $(id).addEventListener("click", (e) => (e.currentTarget as HTMLElement).setAttribute("aria-pressed", String(toggle())));
 
 let wasOpen = false;
 setInterval(() => {

@@ -1,4 +1,5 @@
 // The snow globe: sky, glass, snow, the ring of gifts, and everything that moves.
+import { spinning } from "./sound.ts";
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { FULL_CIRCLE, RINGS, type GiftLook, type PublicGift, type TreeStyle } from "../shared/options.ts";
@@ -61,6 +62,7 @@ export class Stage {
   private focusEl: Element | null = null;
   private view = { x: 0, y: 0, d: 0 };
   private spin = 0.35;
+  private turned = 0;
   private stir = 0;
   private lit = false;
   private count = -1;
@@ -571,6 +573,9 @@ export class Stage {
     }
     this.aim(1 - Math.exp(-dt * 6));
 
+    // Heard as it really turns, whether it is being dragged or is still coasting.
+    spinning((this.world.rotation.y - this.turned) / Math.max(dt, 0.001));
+    this.turned = this.world.rotation.y;
     if (!this.dragging) {
       this.spin += ((calm.matches ? 0 : 0.1) - this.spin) * Math.min(1, dt * 1.6);
       this.world.rotation.y += this.spin * dt;

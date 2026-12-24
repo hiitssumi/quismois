@@ -3,7 +3,7 @@ import { burst, cat, deer, fawn } from "./art.ts";
 import { bells, cross, parsley, thread, wolf } from "./cast.ts";
 import { bound, Flight, GAIT, inStep } from "./flight.ts";
 import { filmStatic, LAND, metre, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
-import { chime } from "./sound.ts";
+import { chime, footfall, howl, jingle } from "./sound.ts";
 import type { Theme } from "./theme.ts";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -136,6 +136,7 @@ export class World {
     addEventListener("pointerdown", follow);
     addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") { this.weather.pointer = { x: -999, y: -999 }; this.look.tx = this.look.ty = 0; } });
     this.weather.onFrame = (dt) => { this.drift(dt); this.flight.tick(); };
+    this.flight.onLand = (i, pan, near) => jingle(i, pan, near);
     // The same sparkles that follow the mouse, left behind in the air. None over the panel.
     this.flight.onSpark = (x, y) => { if (x > 0 && x < innerWidth && !document.elementsFromPoint(x, y).some((e) => e.id === "panel" || e.closest("dialog, .leap"))) sparkle(x, y, 8 + Math.random() * 13, COLORS[Math.floor(Math.random() * 4)]); };
     if (calm.matches) this.flight.tick(true);
@@ -171,7 +172,7 @@ export class World {
     f.el.style.transform = `scaleX(${face})`;
   }
 
-  /** Sends a wolf bounding to a place in the painting, leaving paw prints. */
+  /** Sends a wolf bounding to a place in the painting. */
   private run(f: Wolf, x: number, y: number, delay = 0) {
     if (calm.matches) { this.stand(Object.assign(f, { x, y }), 1); return; }
     const box = f.el.getBoundingClientRect(), land = this.land.getBoundingClientRect(), k = LAND.w / land.width;
@@ -179,7 +180,7 @@ export class World {
     if (f.move) { f.x = (box.left + box.width / 2 - land.left) * k; f.y = (box.bottom - land.top) * k; f.move.cancel(); }
     // It grows as it comes nearer and shrinks as it runs off.
     const size = f.length * metre(y), was = (f.length * metre(f.y)) / size;
-    const dx = x - f.x, dy = y - f.y, far = Math.hypot(dx, dy), hops = Math.max(1, Math.round(far / (size * 0.95))), time = hops * (250 + size), face = dx < 0 ? -1 : 1, from = { x: f.x, y: f.y };
+    const dx = x - f.x, dy = y - f.y, far = Math.hypot(dx, dy), hops = Math.max(1, Math.round(far / (size * 0.95))), time = hops * (250 + size), face = dx < 0 ? -1 : 1;
     if (far < 12) return;
     Object.assign(f, { x, y });
     this.stand(f, face);
@@ -188,12 +189,7 @@ export class World {
     for (let i = 0; i <= hops * 2; i++) { const u = 1 - i / (hops * 2), up = i % 2; frames.push({ transform: `translate(${(-dx * u) / k}px, ${(-dy * u - (up ? size * 0.3 : 0)) / k}px) scaleX(${face}) scale(${1 + (was - 1) * u}) rotate(${up ? 0 : i % 4 ? 7 : -7}deg)`, easing: up ? "ease-in" : "ease-out" }); }
     f.move = f.el.animate(frames, { duration: time, delay, fill: "backwards" });
     f.move.onfinish = () => { f.el.classList.remove("running"); f.move = undefined; };
-    f.timers = Array.from({ length: hops }, (_, i) => window.setTimeout(() => {
-      const u = (i + 1) / hops, m = el("print");
-      m.style.cssText = `left:${((from.x + dx * u) / LAND.w) * 100}%;top:${((from.y + dy * u) / LAND.h) * 100}%;width:${(size * (1 + (was - 1) * (1 - u))) / 90}%`;
-      this.land.insertBefore(m, this.land.querySelector(".critter"));
-      m.animate([{ opacity: 0.6 }, { opacity: 0.6, offset: 0.7 }, { opacity: 0 }], { duration: 9000, fill: "forwards" }).onfinish = () => m.remove();
-    }, delay + (time * (i + 1)) / hops));
+    f.timers = Array.from({ length: hops }, (_, i) => window.setTimeout(() => this.tread("wolf", f.el.getBoundingClientRect()), delay + (time * (i + 1)) / hops));
   }
 
   private wander() {
@@ -281,7 +277,8 @@ export class World {
 
   /** Slides the scenery so the terrace is under the globe, and hangs the arc of stars inside it. */
   align(centre: number, ground: number, middle: number, radius: number) {
-    const w = Math.max(innerWidth * 1.45, 1150), css = document.documentElement.style;
+    // Always deep enough for the snow to reach the bottom of the screen.
+    const w = Math.max(innerWidth * 1.45, 1150, ((innerHeight - ground + 16) * LAND.w) / (LAND.h - LAND.ground)), css = document.documentElement.style;
     this.spot = { x: centre, y: middle, r: radius, ground };
     const next = [w, centre - w / 2, ground - (LAND.ground / LAND.w) * w, centre, middle, radius].map((v) => `${v.toFixed(1)}px`);
     ["--lw", "--lx", "--ly", "--gx", "--gy", "--gr"].forEach((k, i) => { if (css.getPropertyValue(k) !== next[i]) css.setProperty(k, next[i]); });
@@ -295,7 +292,8 @@ export class World {
   poke(c: HTMLElement, x: number, y: number) {
     const kind = c.dataset.critter as Creature, body = c.querySelector<HTMLElement>(".body")!;
     sprinkle(x, y);
-    chime(kind === "cat" ? "meow" : kind === "bell" ? "bell" : kind === "wolf" ? "howl" : "poke");
+    if (kind === "wolf") howl(((c.getBoundingClientRect().left + 40) / innerWidth) * 2 - 1);
+    else chime(kind === "cat" ? "meow" : kind === "bell" ? "bell" : "poke");
     if (kind === "deer" || kind === "fawn") this.herd();
     if (kind === "wolf") this.howl(c);
     if (kind === "sleigh") this.flight.cheer();
@@ -322,6 +320,12 @@ export class World {
     setTimeout(() => { moon.classList.add("awake"); setTimeout(() => moon.classList.remove("awake"), 2600); }, 700);
   }
 
+  /** A footstep, heard from where it lands. Quieter further back, silent once out of sight. */
+  private tread(kind: "deer" | "wolf", b: DOMRect) {
+    const x = b.left + b.width / 2;
+    if (x > 0 && x < innerWidth) footfall(kind, (x / innerWidth) * 2 - 1, Math.min(1, 0.35 + b.height / 160));
+  }
+
   /** A few deer bound across the meadow. */
   herd() {
     if (calm.matches || performance.now() - this.herdAt < 4000) return;
@@ -336,7 +340,7 @@ export class World {
         frames.push({ transform: `translate(${left ? x : w - x - size}px, ${-lift * size * 0.42}px) scaleX(${left ? 1 : -1}) rotate(${tilt}deg)` });
       }
       d.style.setProperty("--shift", inStep(-wait / 1000 / GAIT));
-      for (let k = 1; k < hops; k++) setTimeout(() => { const b = d.getBoundingClientRect(); if (!d.isConnected) return; this.puff(b.left + b.width / 2, b.bottom, "snow", 8); sprinkle(left ? b.left : b.right, b.top + b.height * 0.55, 6, 46); }, wait + (k / hops) * time);
+      for (let k = 1; k < hops; k++) setTimeout(() => { const b = d.getBoundingClientRect(); if (!d.isConnected) return; this.tread("deer", b); this.puff(b.left + b.width / 2, b.bottom, "snow", 8); sprinkle(left ? b.left : b.right, b.top + b.height * 0.55, 6, 46); }, wait + (k / hops) * time);
       d.animate(frames, { duration: time, delay: wait, fill: "both" }).onfinish = () => d.remove();
     });
   }

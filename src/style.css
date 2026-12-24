@@ -47,7 +47,7 @@ button { cursor: pointer; }
 /* Far off and high up. flight.ts moves every reindeer and the sleigh separately. */
 .sleigh { inset: 0; pointer-events: none; } .sleigh .body { height: 100%; }
 .sleigh svg { height: 100%; pointer-events: none; } .sleigh svg > g { pointer-events: auto; }
-.strap { fill: none; stroke: #f0d9a4; stroke-width: 0.9; } .jingle { fill: none; stroke: #fffaf0; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 0 8; }
+.strap { fill: none; stroke: #f0d9a4; stroke-width: 0.9; } .jingle { fill: none; stroke: #fffaf0; stroke-width: 2.2; stroke-linecap: round; }
 .contour * { fill: #1c1424; stroke: #1c1424; stroke-width: 9; stroke-linejoin: round; } .contour [fill="none"] { fill: none; stroke-width: 11; } .contour [fill^="url(#lamp"] { display: none; }
 .arc { position: absolute; left: var(--gx); top: var(--gy); width: calc(var(--gr) * 2); height: calc(var(--gr) * 2); translate: -50% -50%; }
 .cross { width: calc(17% * var(--k)); translate: -50% -50%; }
@@ -67,7 +67,6 @@ button { cursor: pointer; }
 .sway { transform-origin: 162px 60px; animation: tilt 2.6s ease-in-out infinite alternate; }
 @keyframes tilt { from { transform: rotate(-2.5deg); } to { transform: rotate(3deg); } }
 .run { display: none; } .running .run { display: inline; } .running .stand { display: none; }
-.print { position: absolute; aspect-ratio: 2; translate: -50% -50%; border-radius: 50%; background: oklch(0.42 calc(var(--c) * 1.2) var(--h2)); box-shadow: 0.9em -0.2em 0 -1px oklch(0.42 calc(var(--c) * 1.2) var(--h2)); }
 .near .body { scale: 1.12; } .critter .body { transition: scale 0.25s cubic-bezier(.3, 1.8, .5, 1); }
 .near.wolf .body, .near.fawn .body { animation: perk 0.5s steps(5) infinite alternate; transform-origin: 50% 100%; }
 @keyframes perk { from { rotate: -3deg; } to { rotate: 3deg; } }
@@ -244,8 +243,8 @@ article .from { text-align: right; }
   h1 { font-size: 2.1rem; } h2 { font-size: 1.8rem; }
   .lede { font-size: 1.02rem; line-height: 1.4; }
   .stick { bottom: calc(-1 * max(1.3rem, env(safe-area-inset-bottom))); margin: 0 -1.25rem calc(-1 * max(1.3rem, env(safe-area-inset-bottom))); padding: 0.7rem 1.25rem max(1.2rem, env(safe-area-inset-bottom)); }
-  .wordmark { font-size: 1.65rem; -webkit-text-stroke-width: 6px; }
-  nav { gap: 0.3rem; } nav button { padding: 0 0.6rem; font-size: 1rem; }
+  .wordmark { font-size: 1.28rem; -webkit-text-stroke-width: 6px; }
+  nav { gap: 0.2rem; } nav button { padding: 0 0.4rem; font-size: 0.9rem; }
   .stick { flex-wrap: nowrap; } .stick .main { font-size: 1.18rem; padding-inline: 1.1rem; white-space: nowrap; } .stick .text { white-space: nowrap; }
   .swatches .thumb { width: 3.1rem !important; height: 4.34rem !important; }
   .fawn { left: 55%; }
@@ -270,3 +269,31 @@ article .from { text-align: right; }
 .wolf .stand { --gait: 1.7s; } .wolf .run { --gait: 0.68s; }
 .wolf .head { transform-origin: 124px 32px; transition: transform 0.45s cubic-bezier(0.3, 1.4, 0.5, 1); }
 .wolf.howl .stand .head { transform: rotate(-44deg); }
+
+/* ---------- the letter that holds the card ---------- */
+#letter { display: none; position: fixed; z-index: 3; left: clamp(1.4rem, 4vw, 3.5rem); bottom: 2.2rem; width: clamp(10.5rem, 15vw, 13.5rem); padding: 0; border: 0; background: none; pointer-events: auto; perspective: 700px; transform-origin: 50% 90%; }
+.tucked #letter, .opening #letter, .tucking #letter { display: block; }
+.tucked #letter { animation: ask 4.6s ease-in-out 1.2s infinite; }
+@keyframes ask { 0%, 17%, 100% { transform: none; } 2% { transform: translateY(-9px) rotate(-7deg); } 5% { transform: translateY(-10px) rotate(7deg); } 8% { transform: translateY(-7px) rotate(-6deg); } 11% { transform: translateY(-4px) rotate(4deg); } 14% { transform: rotate(-2deg); } }
+#letter:hover, #letter:focus-visible { animation-play-state: paused; } #letter:hover svg { scale: 1.05; }
+#letter svg { display: block; width: 100%; overflow: visible; transition: scale 0.2s; filter: drop-shadow(0 8px 5px #0a143240); }
+#letter path { stroke: var(--ink); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; fill: var(--paper); }
+#letter .in { fill: var(--deep); } #letter .note path { fill: #fffaf0; } #letter .scrawl, #letter .crease { fill: none; stroke-width: 2.5; } #letter .scrawl { stroke: var(--deep); }
+#letter .front { fill: #fffaf0; } #letter .flap path { fill: var(--paper); } #letter .seal path { fill: var(--accent); } #letter .seal .heart { fill: #fff3d6; stroke-width: 2; }
+#letter .flap { transform-origin: 120px 70px; transition: transform 0.4s ease-in; } #letter .note { transform: translateY(30px); transition: transform 0.35s 0.15s; } #letter .seal { transition: opacity 0.15s; }
+.opening #letter .flap { transform: scaleY(-1); } .opening #letter .note { transform: translateY(-34px); } .opening #letter .seal { opacity: 0; }
+.opening:not(.tucked) #letter { opacity: 0; transition: opacity 0.35s 0.25s; }
+#letter span { position: absolute; left: 0; right: 0; bottom: 3%; text-align: center; font: italic 1.5rem/1 Fondamento, cursive; -webkit-text-stroke: 0.022em; color: var(--ink); }
+.tucked #panel { display: none; }
+.tucked main { grid-template-columns: minmax(0, 1fr); }
+.fold { --cell: 1.5rem; position: absolute; width: var(--cell); height: var(--cell); translate: -100% 0; padding: 0; border: 0; background: oklch(0.6 calc(var(--c) * 1.3) var(--h)); pointer-events: auto; }
+.fold::before { content: ""; position: absolute; inset: 0; opacity: 0.55; background: linear-gradient(var(--ink) 0 0) center / 42% 2px no-repeat, linear-gradient(var(--ink) 0 0) center / 2px 42% no-repeat; rotate: 45deg; }
+/* Easier to hit than it looks. */
+.fold::after { content: ""; position: absolute; inset: -0.6rem; }
+.fold:hover::before, .fold:focus-visible::before { opacity: 1; }
+.tucked .fold, .opening .fold, .tucking .fold { display: none; }
+@media (max-width: 800px), (max-aspect-ratio: 1) {
+  .fold { --cell: 1.25rem; }
+  .tucked main { grid-template-rows: minmax(0, 1fr); } .tucked #focus { margin-bottom: 14rem; }
+  #letter { left: calc(50% - 5.5rem); bottom: max(1.6rem, env(safe-area-inset-bottom)); width: 11rem; }
+}

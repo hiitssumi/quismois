@@ -26,11 +26,23 @@
       <a class="wordmark" href="/">Quismois</a>
       <nav>
         <button type="button" id="shake">Shake</button>
-        <button type="button" id="sound" aria-pressed="false">Music</button>
+        <button type="button" id="sound" aria-pressed="false">Sound</button>
+        <button type="button" id="music" aria-pressed="false">Music</button>
         <button type="button" id="help">Help</button>
       </nav>
     </header>
     <main>
+      <button type="button" id="letter" aria-expanded="false" aria-controls="panel" aria-label="For you: open the card">
+        <svg viewBox="0 0 240 190" aria-hidden="true">
+          <path class="in" d="M10 70L120 4L230 70V180H10Z" />
+          <g class="note"><path d="M28 34H212V150H28Z" /><path class="scrawl" d="M46 54q12-7 24 0t24 0t24 0t24 0t24 0t24 0M46 70q12-7 24 0t24 0t24 0t24 0" /></g>
+          <path class="front" d="M10 70L98 128Q120 142 142 128L230 70V180Q230 186 224 186H16Q10 186 10 180Z" />
+          <path class="crease" d="M14 183L92 124M226 183L148 124" />
+          <g class="flap"><path d="M10 70H230L132 132Q120 140 108 132Z" /></g>
+          <g class="seal"><path d="M120 106C133 104 145 114 144 127C143 140 132 148 119 146C106 146 96 137 97 125C98 113 108 106 120 106Z" /><path class="heart" d="M120 137C110 129 107 124 110 119C113 115 118 116 120 121C122 116 127 115 130 119C133 124 130 129 120 137Z" /></g>
+        </svg>
+        <span>For You</span>
+      </button>
       <section id="panel"></section>
       <div id="focus" aria-hidden="true"></div>
     </main>
@@ -43,6 +55,7 @@
         <li>Twelve gifts close the circle and light all twelve candles.</li>
         <li>After that, gifts climb the tree. When they reach a peak around it, your tree is full.</li>
         <li>Everything answers a tap: the snow, the sky, the cottages, Santa, the moon, the bells and the cat.</li>
+        <li>Sound plays the forest: wind, hooves, sleigh bells and snow. Music plays carols. Turn on either or both.</li>
         <li>When the 25th begins, every tree lights up and its owner can open the gifts. Nobody can read a letter before then.</li>
       </ol>
       <form method="dialog"><button class="main">Got it</button></form>

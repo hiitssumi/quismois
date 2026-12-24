@@ -110,7 +110,7 @@ export function paintLand(t: Theme, night: boolean) {
     twig(x, base, -Math.PI / 2 + (r() - 0.5) * 0.1, h * 0.3, h * 0.045, 4);
   };
   const glow = (x: number, y: number, size: number, alpha: number) => { const k = g.createRadialGradient(x, y, 0, x, y, size); k.addColorStop(0, `rgba(255,205,110,${alpha})`); k.addColorStop(1, "rgba(255,205,110,0)"); g.fillStyle = k; g.fillRect(x - size, y - size, size * 2, size * 2); };
-  /** Crooked little house under too much snow, with dotted smoke. */
+  /** Crooked little house under too much snow. */
   const house = (x: number, y: number, k: number, wall: string, tower: boolean) => {
     const q = (px: number, py: number): XY => [x + px * k, y + py * k];
     if (night) glow(x, y - 20 * k, 190 * k, 0.4);
@@ -124,7 +124,7 @@ export function paintLand(t: Theme, night: boolean) {
       block([q(wx, wy), q(wx + ww, wy + 1), q(wx + ww - 1, wy + wh), q(wx + 1, wy + wh)], p.window, ["#fff0b8", "#f4b84e"], 6, 5, 0.3);
       g.strokeStyle = p.dark; g.lineWidth = 2 * k; g.beginPath(); g.rect(...q(wx, wy), ww * k, wh * k); g.moveTo(...q(wx + ww / 2, wy)); g.lineTo(...q(wx + ww / 2, wy + wh)); g.moveTo(...q(wx, wy + wh / 2)); g.lineTo(...q(wx + ww, wy + wh / 2)); g.stroke();
     }
-    if (!tower) { block([q(18, -94), q(18, -134), q(32, -134), q(32, -80)], p.dark, [wall], 6, 4, 1.5); for (let i = 0; i < 90; i++) { const u = i / 90; dot(...q(25 + Math.sin(u * 11) * (6 + u * 24) + (r() - 0.5) * 12, -140 - u * 190), 1 + r() * 2.2, p.snow, 0.75 * (1 - u * 0.6)); } }
+    if (!tower) { block([q(18, -94), q(18, -134), q(32, -134), q(32, -80)], p.dark, [wall], 6, 4, 1.5); }
   };
 
   // Far woods, scumbled in and left soft.
@@ -159,11 +159,6 @@ export function paintLand(t: Theme, night: boolean) {
     for (let i = 0; i < 46; i++) { const q = r(), at = x - w / 2 + q * w * 0.86; dry(at, y + 6 - Math.sin(q * Math.PI) * rise * 0.5 + r() ** 1.6 * rise * 1.5, w * (0.14 + r() * 0.2), (q - 0.5) * 0.24, 7 + w * 0.016, i % 3 ? p.shade : p.deep, 0.3, -4); }
     for (let i = 0; i < 26; i++) { const q = r(), at = x - w / 2 + q * w * 0.86; dry(at, y - Math.sin(q * Math.PI) * rise - r() * 6, w * (0.12 + r() * 0.2), (q - 0.5) * 0.26, 6 + w * 0.012, p.white, 0.75, -5); }
   }
-  // Tracks: something small has been round to look.
-  const tracks = (pts: XY[], n: number, paw: number) => { for (let i = 0; i < n; i++) { const u = i / n, v = 1 - u, x = v * v * pts[0][0] + 2 * u * v * pts[1][0] + u * u * pts[2][0], y = v * v * pts[0][1] + 2 * u * v * pts[1][1] + u * u * pts[2][1], k = paw * (0.55 + ((y - Y) / 460) * 1.3), sx = i % 2 ? k * 1.6 : -k * 1.6; g.globalAlpha = 0.75; g.fillStyle = p.deep; g.beginPath(); g.ellipse(x + sx, y, k, k * 0.5, 0.2, 0, 7); g.fill(); g.globalAlpha = 0.9; g.fillStyle = p.white; g.beginPath(); g.ellipse(x + sx, y + k * 0.62, k * 0.9, k * 0.2, 0, 0, 7); g.fill(); g.globalAlpha = 1; } };
-  tracks([[560, 1090], [640, 850], [600, 664]], 26, 7);
-  tracks([[1420, 1090], [1300, 880], [1345, 672]], 24, 6);
-  tracks([[700, 1090], [820, 1010], [1060, 1096]], 13, 8);
   // Dry grass and twigs that the snow has not quite covered.
   for (let i = 0; i < 46; i++) {
     const x = r() * W, u = r(), y = 664 + u * 420, k = 10 + u * 26;
