@@ -9,7 +9,9 @@ import {
   type GiftLook, type Letter, type Option, type TreeStyle, type TreeView,
 } from "../shared/options.ts";
 import { paintPaper } from "./build.ts";
-import { leapCard, letterPage } from "./card.ts";
+import { leapCard, letterPage, restyle } from "./card.ts";
+import { designOf } from "./paper.ts";
+import { applyTheme } from "./theme.ts";
 import { chime, toggleMusic } from "./sound.ts";
 import type { Stage } from "./stage.ts";
 import { sprinkle, World } from "./world.ts";
@@ -132,21 +134,22 @@ function loadStage() {
 
 let mode: "home" | "tree" | "gift" | "letter" = "home";
 const plan: { name: string; style: TreeStyle } = {
-  name: "", style: { shape: "feather", color: "magenta", lights: "candle", ornament: "baubles", topper: "star" },
+  name: "", style: { shape: "feather", color: "moss", lights: "candle", ornament: "baubles", topper: "star" },
 };
 
 const SAMPLE: GiftLook[] = [
-  { shape: "cube", pattern: "dots", paper: "holly", ribbon: "ivory", topping: "bow" },
-  { shape: "round", pattern: "stripes", paper: "sky", ribbon: "red", topping: "holly" },
-  { shape: "tall", pattern: "foil", paper: "lilac", ribbon: "gold", topping: "bell" },
-  { shape: "flat", pattern: "tartan", paper: "fir", ribbon: "gold", topping: "bow" },
-  { shape: "cube", pattern: "flakes", paper: "navy", ribbon: "silver", topping: "pompom" },
-  { shape: "cube", pattern: "gingham", paper: "butter", ribbon: "red", topping: "bow" },
-  { shape: "tall", pattern: "stars", paper: "rose", ribbon: "ivory", topping: "pompom" },
+  { shape: "cube", pattern: "tartan", paper: "holly", ribbon: "gold", topping: "bow" },
+  { shape: "round", pattern: "stripes", paper: "cream", ribbon: "red", topping: "holly" },
+  { shape: "tall", pattern: "foil", paper: "fir", ribbon: "gold", topping: "bell" },
+  { shape: "flat", pattern: "flakes", paper: "navy", ribbon: "silver", topping: "bow" },
+  { shape: "cube", pattern: "gingham", paper: "holly", ribbon: "ivory", topping: "pompom" },
+  { shape: "cube", pattern: "stars", paper: "fir", ribbon: "red", topping: "bow" },
+  { shape: "tall", pattern: "dots", paper: "cream", ribbon: "green", topping: "holly" },
 ];
 
 function home() {
   mode = "home";
+  applyTheme(plan.style.color);
   document.title = "Quismois";
   void ready.then(() => {
     if (mode !== "home") return;
@@ -156,7 +159,7 @@ function home() {
     stage?.setLight(SAMPLE.length, false, true);
   });
   const redraw = () => stage?.setTree(plan.style, plan.name.trim() || "Your name");
-  const set = <K extends keyof TreeStyle>(k: K) => (id: TreeStyle[K]) => { plan.style[k] = id; redraw(); };
+  const set = <K extends keyof TreeStyle>(k: K) => (id: TreeStyle[K]) => { plan.style[k] = id; if (k === "color") applyTheme(plan.style.color); redraw(); };
   const mine = Object.keys(keys()).at(-1);
   const submit = h("button", { class: "main" }, "Plant my tree");
 
@@ -246,6 +249,7 @@ async function openTree(at: string) {
     return;
   }
   document.title = `${possessive(tree.name)} tree`;
+  applyTheme(tree.style.color);
   stage?.setPreview(null);
   stage?.setTree(tree.style, tree.name);
   stage?.setGifts(tree.gifts, false);
@@ -321,7 +325,7 @@ function sharePanel(planted = false) {
 
 const surprise = (): GiftLook => ({ shape: any(GIFT.shape), pattern: any(GIFT.pattern), paper: any(GIFT.paper), ribbon: any(GIFT.ribbon), topping: any(GIFT.topping) });
 let look: GiftLook = surprise();
-let letter: Letter = { stationery: "groovy", hand: "wobbly", from: "", message: "" };
+let letter: Letter = { stationery: any(LETTER.stationery), hand: "wobbly", from: "", message: "" };
 
 function wrapPanel() {
   mode = "gift";
@@ -366,7 +370,6 @@ function letterPanel() {
   });
   const from = h("label", { class: "from" }, "From", h("input", { type: "text", maxlength: MAX_FROM, placeholder: "blank stays secret", value: letter.from, oninput: (e: Event) => { letter.from = (e.target as HTMLInputElement).value; } }));
   const sheet = letterPage(letter, h("p", {}, `Dear ${name},`), area, from);
-  const restyle = () => { sheet.className = `groovy s-${letter.stationery} h-${letter.hand}`; };
   count();
   show(
     heading("h2", "Write your letter"),
@@ -389,8 +392,8 @@ function letterPanel() {
       },
     },
       sheet, left,
-      picker("Card", "stationery", LETTER.stationery, letter.stationery, (id) => { letter.stationery = id; restyle(); }),
-      picker("Lettering", "hand", LETTER.hand, letter.hand, (id) => { letter.hand = id; restyle(); }),
+      picker("Card", "stationery", LETTER.stationery, letter.stationery, (id) => { letter.stationery = id; restyle(sheet, letter); }, (o) => { const s = h("span", { class: "thumb" }); s.innerHTML = designOf(o.id as Letter["stationery"]).cover(); return s; }),
+      picker("Lettering", "hand", LETTER.hand, letter.hand, (id) => { letter.hand = id; restyle(sheet, letter); }),
       h("div", { class: "actions stick" }, send,
         h("button", { type: "button", class: "text", onclick: () => { wrapPanel(); settle(); } }, "Back to the box"))));
 }

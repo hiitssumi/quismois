@@ -1,6 +1,6 @@
-// The one 1960s piece: a dungeon card that leaps out of an opened gift.
+// The card that leaps out of an opened gift, and the letter page inside it.
 import type { Letter } from "../shared/options.ts";
-import { bird, cover, crest, deer, flourish, inside, star } from "./art.ts";
+import { castOf, designOf } from "./paper.ts";
 import { sprinkle } from "./world.ts";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -13,16 +13,28 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, ...kid
 /** For our own drawings only. Anything a person typed goes in as a text node. */
 const art = (cls: string, svg: string) => { const d = make("div", cls); d.innerHTML = svg; return d; };
 
-/** Scrolls and hearts around a wobbly blob: the letter itself, for writing and for reading. */
-export function letterPage(style: Pick<Letter, "stationery" | "hand">, ...body: Node[]) {
-  return make("div", `groovy s-${style.stationery} h-${style.hand}`,
-    ...["tl", "tr", "bl", "br"].map((c) => art(`fl ${c}`, flourish)), art("cr top", crest), art("cr bottom", crest),
-    make("div", "blob", ...body));
+type Style = Pick<Letter, "stationery" | "hand">;
+const dress = (id: Style["stationery"]) => {
+  const d = designOf(id), sides = (at: "tl" | "bl") => (d[at] ? [art(`fl ${at}`, d[at]), art(`fl ${at.replace("l", "r")}`, d[at])] : []);
+  return [...sides("tl"), ...sides("bl"), art("cr top", d.top), art("cr bottom", d.bottom)];
+};
+
+/** The letter itself, for writing and for reading, with the trimmings of the chosen card. */
+export function letterPage(style: Style, ...body: Node[]) {
+  const sheet = make("div", "", make("div", "blob", ...body));
+  restyle(sheet, style);
+  return sheet;
 }
 
-function leapers(at: { x: number; y: number }, host: HTMLElement) {
+export function restyle(sheet: HTMLElement, style: Style) {
+  sheet.className = `groovy s-${style.stationery} h-${style.hand}`;
+  sheet.querySelectorAll(":scope > .fl, :scope > .cr").forEach((e) => e.remove());
+  sheet.prepend(...dress(style.stationery));
+}
+
+function leapers(id: Letter["stationery"], at: { x: number; y: number }, host: HTMLElement) {
   if (calm.matches) return;
-  const cast = [deer("#e61e8c"), star(), deer("#eab42c", false), bird("#3f8fdc", "#8ccbf5"), star("#ffb3d6"), deer("#f2562e"), bird("#2f9c93", "#a8ead0"), star("#a8ead0")];
+  const kinds = castOf(id), cast = Array.from({ length: 9 }, (_, i) => kinds[i % kinds.length]);
   cast.forEach((s, i) => {
     const d = art("leaper", s), side = i % 2 ? 1 : -1, far = innerWidth * (0.22 + (i % 4) * 0.1), up = innerHeight * (0.3 + ((i * 7) % 5) * 0.07);
     host.prepend(d);
@@ -45,9 +57,9 @@ export function leapCard(letter: Letter, to: string, at: { x: number; y: number 
   greeting.tabIndex = -1;
   const page = make("article", "page", letterPage(letter, greeting, words, make("p", "from", letter.from ? `From ${letter.from}` : "From someone who's keeping it a secret")));
   page.inert = true;
-  const front = art("face front", cover());
+  const front = art("face front", designOf(letter.stationery).cover());
   front.append(make("span", "for", `For ${to}`));
-  const back = art("face back", inside());
+  const back = art("face back", designOf(letter.stationery).inside());
   back.append(make("span", "merry", "Merry", make("br", ""), "Christmas"));
   const lid = make("button", `cover s-${letter.stationery}`, front, back);
   lid.type = "button";
@@ -59,7 +71,7 @@ export function leapCard(letter: Letter, to: string, at: { x: number; y: number 
   document.body.append(dialog);
   dialog.showModal();
   lid.focus({ preventScroll: true });
-  leapers(at, dialog);
+  leapers(letter.stationery, at, dialog);
 
   const box = book.getBoundingClientRect(), dx = at.x - (box.left + box.width / 2), dy = at.y - (box.top + box.height / 2);
   if (!calm.matches) flyer.animate([

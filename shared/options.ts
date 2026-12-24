@@ -11,9 +11,10 @@ export const TREE = {
     { id: "swirl", name: "Swirl" },
   ],
   color: [
-    { id: "magenta", name: "Magenta", hex: "#ee3d8f" },
-    { id: "moss", name: "Moss", hex: "#86a82c" },
-    { id: "teal", name: "Teal", hex: "#1f8f7e" },
+    { id: "moss", name: "Evergreen", hex: "#2f8a4c" },
+    { id: "blue", name: "Blue", hex: "#2f66d6" },
+    { id: "teal", name: "Teal", hex: "#1a8f94" },
+    { id: "magenta", name: "Magenta", hex: "#e0357f" },
     { id: "lilac", name: "Lilac", hex: "#b79be8" },
     { id: "tangerine", name: "Tangerine", hex: "#f2632f" },
     { id: "snow", name: "Snow", hex: "#fbeedd" },
@@ -90,10 +91,11 @@ export const GIFT = {
 
 export const LETTER = {
   stationery: [
-    { id: "groovy", name: "Groovy", hex: "#e61e8c" },
-    { id: "sherbet", name: "Sherbet", hex: "#ff9d3c" },
-    { id: "lagoon", name: "Lagoon", hex: "#8fdcb4" },
-    { id: "dungeon", name: "Dungeon", hex: "#c3a5f0" },
+    { id: "stampede", name: "The great chase" },
+    { id: "garden", name: "Winter garden" },
+    { id: "court", name: "Cat court" },
+    { id: "night", name: "Night bloom" },
+    { id: "dungeon", name: "Dungeon door" },
   ],
   hand: [
     { id: "wobbly", name: "Wobbly" },

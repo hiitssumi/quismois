@@ -1,24 +1,19 @@
 // Everything around the globe: painted sky, scenery, and creatures you can poke.
-import { bird, burst, cat, corner, deer, fawn, GROUND, landscape, snail, star, sun } from "./art.ts";
+import { bird, burst, cat, corner, deer, fawn, GROUND, landscape, moon, sleigh, star } from "./art.ts";
 import { chime } from "./sound.ts";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const el = (cls: string, html = "") => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; };
 
-/** Dry-brush gouache: thousands of streaks following a palette from top to bottom. */
-function paint(stops: string[]) {
+/** Dry-brush streaks in light and dark, laid over a sky whose colours come from the theme. */
+function streaks() {
   const c = document.createElement("canvas"), g = c.getContext("2d")!;
   c.width = 1100; c.height = 700;
-  const grad = g.createLinearGradient(0, 0, 0, c.height);
-  stops.forEach((s, i) => grad.addColorStop(i / (stops.length - 1), s));
-  g.fillStyle = grad;
-  g.fillRect(0, 0, c.width, c.height);
   g.lineCap = "round";
-  for (let i = 0; i < 1500; i++) {
+  for (let i = 0; i < 1300; i++) {
     const y = Math.random() * c.height, x = Math.random() * c.width - 100, w = 60 + Math.random() * 280;
-    const near = (y / c.height) * (stops.length - 1) + (Math.random() - 0.5) * 1.5;
-    g.strokeStyle = stops[Math.max(0, Math.min(stops.length - 1, Math.round(near)))];
-    g.globalAlpha = 0.07 + Math.random() * 0.16;
+    g.strokeStyle = Math.random() < 0.55 ? "#fff" : "#0a1030";
+    g.globalAlpha = 0.015 + Math.random() * 0.05;
     g.lineWidth = 1 + Math.random() ** 3 * 22;
     g.beginPath();
     g.moveTo(x, y);
@@ -46,13 +41,13 @@ export function sparkle(x: number, y: number, size = 26, color = "#fff3d6") {
   s.animate([{ transform: "translate(-50%,-50%) scale(.2)" }, { transform: "translate(-50%,-50%) scale(1) rotate(30deg)", offset: 0.3 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(0) rotate(160deg)` }], { duration: 900, easing: "ease-out" }).onfinish = () => s.remove();
 }
 
-const COLORS = ["#fff3d6", "#ffd23f", "#ff8cc3", "#8fdcb4"];
+const COLORS = ["#ffffff", "#f3d27a", "#dbe6f4", "#e9b949"];
 export function sprinkle(x: number, y: number, count = 9, spread = 60) {
   for (let i = 0; i < count; i++) sparkle(x + (Math.random() - 0.5) * spread, y + (Math.random() - 0.5) * spread, 16 + Math.random() * 24, COLORS[i % 4]);
 }
 
-type Creature = "deer" | "bird" | "cat" | "star" | "fawn" | "snail" | "sun";
-const HERD = [["#e61e8c", true], ["#eab42c", false], ["#f2562e", true], ["#fff3d6", true], ["#5a2350", true]] as const;
+type Creature = "deer" | "bird" | "cat" | "star" | "fawn" | "moon" | "sleigh";
+const HERD = [["#8a5a3a", true], ["#c99a5e", false], ["#f6efe0", true], ["#a8462f", true], ["#6a4636", true]] as const;
 
 export class World {
   private root = el("world");
@@ -61,25 +56,33 @@ export class World {
 
   constructor() {
     const day = el("sky"), night = el("sky night");
-    day.append(paint(["#e8469d", "#f4569f", "#f2603f", "#fb7fa6", "#f58ac0", "#f7b1cf"]));
-    night.append(paint(["#190a24", "#2a1140", "#43207a", "#7a2f94", "#d63c94", "#f277ab"]));
     let dots = "";
     for (let i = 0; i < 90; i++) dots += i % 6 ? `<circle cx="${Math.random() * 1400}" cy="${Math.random() * 620}" r="${1 + Math.random() * 2.6}" fill="#fff3d6"/>`
       : `<path d="${burst(Math.random() * 1400, Math.random() * 520, 8 + Math.random() * 14)}" stroke="${i % 12 ? "#fff3d6" : "#ffd23f"}" stroke-width="2" stroke-linecap="round"/>`;
     const stars = el("dots", `<svg viewBox="0 0 1400 800" preserveAspectRatio="xMidYMin slice">${dots}</svg>`);
-    this.root.append(day, night, stars, this.creature("sun", sun, "sun"));
+    const brush = el("sky brush");
+    brush.append(streaks());
+    this.root.append(day, night, brush, stars, this.creature("moon", moon, "moon"));
     [[8, 20], [31, 11], [55, 17], [90, 25], [73, 9]].forEach(([x, y], i) => {
-      const s = this.creature("star", star(["#ffd23f", "#ffb3d6", "#ffd23f", "#a8ead0", "#ffd23f"][i]), "starling");
+      const s = this.creature("star", star, "starling");
       s.style.cssText = `left:${x}%;top:${y}%;--i:${i}`;
       this.root.append(s);
     });
-    this.land.append(this.creature("fawn", fawn, "fawn"), this.creature("snail", snail, "snail"));
+    this.land.append(this.creature("fawn", fawn, "fawn"));
     this.root.append(this.land,
-      this.creature("bird", bird("#3f8fdc", "#8ccbf5"), "bird one"), this.creature("bird", bird("#2f9c93", "#a8ead0"), "bird two"), this.creature("cat", cat, "cat"));
+      this.creature("bird", bird("#b8202e", "#8f1622"), "bird one"), this.creature("bird", bird("#8a5a3a", "#c98a56"), "bird two"), this.creature("cat", cat, "cat"),
+      this.creature("sleigh", `${sleigh}<svg class="reins" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C90 10 130 30 190 20S330 34 400 14" fill="none" stroke="#e9b949" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>${deer("#8a5a3a")}${deer("#a8764a")}`, "sleigh"));
+    const snow = el("snowfall");
+    if (!calm.matches) for (let i = 0; i < 46; i++) {
+      const f = el("fall"), d = 9 + Math.random() * 12;
+      f.style.cssText = `left:${Math.random() * 100}%;width:${3 + Math.random() * 6}px;animation-duration:${d}s;animation-delay:${-Math.random() * d}s;--sway:${Math.random() * 120 - 60}px`;
+      snow.append(f);
+    }
+    this.root.append(snow);
     document.body.prepend(this.root);
     for (const c of ["tl", "tr", "bl", "br"]) document.body.append(el(`corner ${c}`, corner));
     const g = el("grain");
-    g.style.backgroundImage = grain();
+    document.documentElement.style.setProperty("--grain", grain());
     document.body.append(g);
 
     let last = 0;
@@ -118,13 +121,13 @@ export class World {
     if (kind === "deer" || kind === "fawn") this.herd();
     if (calm.matches) return;
     const moves: Record<Creature, Keyframe[]> = {
-      sun: [{ transform: "none" }, { transform: "rotate(25deg) scale(1.15)" }, { transform: "rotate(-20deg) scale(1.1)" }, { transform: "none" }],
+      moon: [{ transform: "none" }, { transform: "rotate(25deg) scale(1.15)" }, { transform: "rotate(-20deg) scale(1.1)" }, { transform: "none" }],
       star: [{ transform: "none" }, { transform: "translateY(-40px) rotate(200deg) scale(1.4)" }, { transform: "rotate(360deg)" }],
       bird: [{ transform: "none" }, { transform: "translate(70px,-90px) rotate(-30deg)" }, { transform: "translate(150px,-20px) rotate(170deg)" }, { transform: "translate(60px,50px) rotate(300deg)" }, { transform: "rotate(360deg)" }],
       cat: [{ transform: "none" }, { transform: "translateY(-70px) rotate(-190deg)" }, { transform: "rotate(-360deg)" }],
       fawn: [{ transform: "none" }, { transform: "translateY(-60px) rotate(-8deg)" }, { transform: "none" }, { transform: "translateY(-30px) rotate(6deg)" }, { transform: "none" }],
       deer: [{ transform: "none" }, { transform: "translateY(-90px) rotate(-14deg)" }, { transform: "none" }],
-      snail: [{ transform: "none" }, { transform: "scale(1.2,.6)" }, { transform: "scale(.85,1.25)" }, { transform: "none" }],
+      sleigh: [{ transform: "none" }, { transform: "translateY(-50px) rotate(-10deg)" }, { transform: "translateY(20px) rotate(8deg)" }, { transform: "none" }],
     };
     body.animate(moves[kind], { duration: kind === "bird" ? 1500 : 900, easing: "ease-in-out" });
   }

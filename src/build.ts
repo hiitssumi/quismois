@@ -136,7 +136,7 @@ const TOP = 5.0, BOTTOM = 0.55, WIDE = 1.32;
 function foliage(style: TreeStyle): THREE.Mesh {
   const base = new THREE.Color(hexOf(TREE.color, style.color));
   const tip = base.clone().lerp(new THREE.Color("#ffffff"), style.color === "snow" ? 0.4 : 0.02);
-  const deep = base.clone().lerp(new THREE.Color(style.color === "snow" ? "#c98ab8" : "#5a1050"), 0.5);
+  const deep = base.clone().lerp(new THREE.Color(style.color === "snow" ? "#8fa6c8" : "#5a1050"), 0.5);
   const mat = flat("#ffffff", { vertexColors: true });
   let geo: THREE.BufferGeometry;
 
@@ -233,7 +233,7 @@ function foliage(style: TreeStyle): THREE.Mesh {
   return new THREE.Mesh(geo, mat);
 }
 
-const BAUBLES = [["#2f8fdc", "#a8ead0"], ["#f2562e", "#ffd23f"], ["#e61e8c", "#ffd1e6"], ["#ffd23f", "#f2562e"], ["#6b5fd0", "#ff8cc3"]];
+const BAUBLES = [["#b8202e", "#f3d27a"], ["#e9b949", "#b8202e"], ["#f6efe0", "#b8202e"], ["#1f6b45", "#e9b949"], ["#c9d6e6", "#5b7fb5"]];
 function stripes(i: number) {
   const [a, b] = BAUBLES[i % 5], c = document.createElement("canvas"), g = c.getContext("2d")!;
   c.width = c.height = 64;
@@ -246,7 +246,7 @@ function stripes(i: number) {
 }
 
 function ornament(kind: TreeStyle["ornament"], i: number): THREE.Object3D {
-  const palette = ["#e8194f", "#ffd23f", "#fff3d6", "#5aa9ee", "#ff8cc3"];
+  const palette = ["#b8202e", "#e9b949", "#f6efe0", "#c9d6e6", "#a81c2b"];
   const color = palette[i % palette.length];
   if (kind === "baubles") {
     const g = new THREE.Group();
@@ -257,7 +257,7 @@ function ornament(kind: TreeStyle["ornament"], i: number): THREE.Object3D {
     return g;
   }
   if (kind === "hearts") return new THREE.Mesh(extrude(heartShape(0.12), 0.05, 0.025), std(color, 0.35));
-  if (kind === "bows") return bowMesh(0.27, std(["#d3283c", "#fff1dc", "#e6b04a"][i % 3], 0.5));
+  if (kind === "bows") return bowMesh(0.27, std(["#b8202e", "#f6efe0", "#e9b949"][i % 3], 0.5));
   const cane = new THREE.CatmullRomCurve3(
     [[0, -0.2], [0, 0], [0, 0.1], [0.04, 0.18], [0.11, 0.19], [0.15, 0.12]].map(([x, y]) => new THREE.Vector3(x, y, 0)));
   const g = new THREE.TubeGeometry(cane, 48, 0.033, 8);
@@ -314,8 +314,8 @@ function haloTexture() {
     g.strokeStyle = color; g.lineWidth = width; g.globalAlpha = alpha;
     for (let i = 0; i < count; i++) { const a = Math.random() * 7, r = r0 + Math.random() * (r1 - r0); g.beginPath(); g.arc(0, 0, r, a, a + 0.5 + Math.random()); g.stroke(); }
   };
-  scribble("#ff9d2e", 78, 116, 110, 7, 0.5);
-  g.globalAlpha = 0.95; g.fillStyle = "#ffe53b";
+  scribble("#f0a43a", 78, 116, 90, 6, 0.32);
+  g.globalAlpha = 0.95; g.fillStyle = "#ffdf6b";
   g.beginPath(); g.arc(0, 0, 80, 0, 7); g.fill();
   scribble("#fff27a", 10, 80, 90, 6, 0.5);
   g.globalAlpha = 0.85; g.strokeStyle = "#a8501a"; g.lineWidth = 2.4;
@@ -327,7 +327,7 @@ function haloTexture() {
 
 function candle(tint: THREE.Color) {
   const group = new THREE.Group(), stick = new THREE.Group(), flame = new THREE.Group(), h = 0.46;
-  const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, h, 12), flat("#3f7fe0"));
+  const wax = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.05, h, 12), flat("#f8efdc"));
   wax.position.y = h / 2;
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.05, 14), flat("#ffd23f"));
   stick.add(wax, cup);
@@ -489,22 +489,23 @@ const SIZES: Record<GiftLook["shape"], [number, number, number]> = {
   cube: [0.52, 0.5, 0.52], tall: [0.4, 0.74, 0.4], flat: [0.66, 0.28, 0.5], round: [0.56, 0.44, 0.56],
 };
 
-/** The drum the globe stands on. */
-export function drumTexture() {
+/** A toy soldier's drum: coloured band, gold cord, and snow melting over the top edge. */
+export function drumTexture(band: string) {
   const c = document.createElement("canvas"), g = c.getContext("2d")!;
   c.width = 2048; c.height = 150;
-  g.fillStyle = "#1f8f7e"; g.fillRect(0, 0, 2048, 150);
-  g.lineWidth = 5; g.strokeStyle = INK;
-  for (const [y, h, w, color] of [[0, 46, 64, "#f2632f"], [0, 26, 64, "#ffd23f"]] as const) {
-    g.fillStyle = color; g.beginPath(); g.moveTo(0, y);
-    for (let x = 0; x < 2048; x += w) g.bezierCurveTo(x + 4, y + h * 1.5, x + w - 4, y + h * 1.5, x + w, y);
-    g.fill(); g.stroke();
+  g.fillStyle = band; g.fillRect(0, 0, 2048, 150);
+  g.lineJoin = g.lineCap = "round";
+  for (const [w, color] of [[17, INK], [9, "#e9b949"]] as const) {
+    g.lineWidth = w; g.strokeStyle = color; g.beginPath();
+    for (let x = 0; x <= 2048; x += 64) g.lineTo(x, (x / 64) % 2 ? 26 : 136);
+    g.stroke();
   }
-  g.fillStyle = "#a6d90f"; g.beginPath(); g.moveTo(0, 150);
-  for (let x = 0; x < 2048; x += 64) g.quadraticCurveTo(x + 32, 84, x + 64, 150);
-  g.fill(); g.stroke();
-  g.fillStyle = "#e61e8c";
-  for (let x = 0; x < 2048; x += 64) { g.beginPath(); g.arc(x, 92, 11, 0, 7); g.fill(); g.stroke(); }
+  g.lineWidth = 5; g.strokeStyle = INK;
+  for (let x = 0; x <= 2048; x += 128) { g.fillStyle = "#e9b949"; g.beginPath(); g.arc(x, 132, 11, 0, 7); g.fill(); g.stroke(); }
+  g.fillStyle = "#f6f8fb"; g.beginPath(); g.moveTo(0, -8);
+  g.lineTo(0, 20);
+  for (let x = 0, i = 0; x < 2048; x += 64, i++) g.bezierCurveTo(x + 8, 34 + (i * 7) % 5 * 9, x + 46, 34 + (i * 7) % 5 * 9, x + 64, 20);
+  g.lineTo(2048, -8); g.fill(); g.stroke();
   const map = new THREE.CanvasTexture(c);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;

@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { FULL_CIRCLE, type GiftLook, type PublicGift, type TreeStyle } from "../shared/options.ts";
+import { THEMES } from "./theme.ts";
 import { bake, BULBS, buildGift, buildTree, drumTexture, flat, INK, type GiftBuild, type TreeBuild } from "./build.ts";
 
 const R = 3.6, CENTER = new THREE.Vector3(0, 2.3, 0);
@@ -46,10 +47,11 @@ export class Stage {
   private bulbs: THREE.InstancedMesh;
   private flakes: THREE.Points;
   private speed = new Float32Array(0);
+  private drum = flat("#ffffff");
   private confetti?: { points: THREE.Points; v: Float32Array; age: number };
   private warm = new THREE.PointLight("#ffc46b", 0, 14, 1.4);
   private moon = new THREE.DirectionalLight("#fff4ea", 2.1);
-  private hemi = new THREE.HemisphereLight("#ffffff", "#ffb8dc", 1.5);
+  private hemi = new THREE.HemisphereLight("#ffffff", "#c6d2ea", 1.5);
   private plaque: THREE.CanvasTexture;
   private focusEl: Element | null = null;
   private view = { x: 0, y: 0, d: 0 };
@@ -86,7 +88,7 @@ export class Stage {
     this.buildGlass();
 
     // Fairy lights: a solid bulb each, plus a soft additive halo.
-    this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.047, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), BULBS);
+    this.bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.036, 10, 8), new THREE.MeshBasicMaterial({ toneMapped: false }), BULBS);
     this.bulbs.frustumCulled = false;
     const hg = new THREE.BufferGeometry();
     hg.setAttribute("position", new THREE.BufferAttribute(new Float32Array((BULBS + 1) * 3), 3));
@@ -103,7 +105,7 @@ export class Stage {
           float tw = top ? .9 + .1 * sin(uTime * 1.3) : .72 + .28 * sin(uTime * 2.2 + order * 2.4);
           vC = color; vA = on * tw * mix(.38, .8, uGlow);
           vec4 mv = modelViewMatrix * vec4(position, 1.);
-          gl_PointSize = uPx * (top ? 2.2 : mix(.3, fract(order * .37) > .72 ? .95 : .4, uGlow)) / -mv.z;
+          gl_PointSize = uPx * (top ? 1.3 : mix(.18, fract(order * .37) > .78 ? .42 : .22, uGlow)) / -mv.z;
           gl_Position = projectionMatrix * mv;
         }`,
       fragmentShader: /* glsl */ `
@@ -138,6 +140,9 @@ export class Stage {
   // ---------- public ----------
 
   setTree(style: TreeStyle, name: string) {
+    this.drum.map?.dispose();
+    this.drum.map = drumTexture((THEMES[style.color] ?? THEMES.moss).band);
+    this.drum.needsUpdate = true;
     this.writePlaque(name);
     const old = this.tree;
     this.tree = buildTree(style);
@@ -166,9 +171,9 @@ export class Stage {
     g.clearRect(0, 0, w, t);
     g.lineWidth = 7; g.strokeStyle = INK; g.lineJoin = "round";
     const shape = (color: string, points: number[][]) => { g.fillStyle = color; g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fill(); g.stroke(); };
-    shape("#a8125f", [[6, 40], [120, 40], [120, 166], [6, 166], [44, 103]]);
-    shape("#a8125f", [[w - 6, 40], [w - 120, 40], [w - 120, 166], [w - 6, 166], [w - 44, 103]]);
-    shape("#ff5aa8", [[78, 10], [w - 78, 10], [w - 78, 142], [78, 142]]);
+    shape("#7d1520", [[6, 40], [120, 40], [120, 166], [6, 166], [44, 103]]);
+    shape("#7d1520", [[w - 6, 40], [w - 120, 40], [w - 120, 166], [w - 6, 166], [w - 44, 103]]);
+    shape("#f8efdc", [[78, 10], [w - 78, 10], [w - 78, 142], [78, 142]]);
     g.fillStyle = INK; g.textAlign = "center"; g.textBaseline = "middle";
     let size = 96;
     do g.font = `italic ${size}px Fondamento, cursive`; while (g.measureText(name).width > w - 210 && (size -= 4) > 28);
@@ -221,7 +226,7 @@ export class Stage {
       if (on === c.flame.visible) return;
       c.flame.visible = c.halo.visible = on;
       if (!on) return;
-      const size = 0.86 - (i > 5 ? 0.12 : 0) - (i > 9 ? 0.1 : 0);
+      const size = 0.44 - (i > 5 ? 0.04 : 0) - (i > 9 ? 0.04 : 0);
       c.halo.userData.size = size;
       if (instant) return;
       c.halo.scale.setScalar(0.001);
@@ -342,12 +347,12 @@ export class Stage {
 
   private buildStand() {
     const stand = new THREE.Group();
-    const drum = new THREE.Group(), gold = flat("#ffd23f"), teal = flat("#1f8f7e");
+    const drum = new THREE.Group(), gold = flat("#e9b949"), snow = flat("#f6f8fb");
     const mesh = (g: THREE.BufferGeometry, m: THREE.Material, y: number) => { const o = new THREE.Mesh(g, m); o.position.y = y; drum.add(o); };
-    mesh(new THREE.CylinderGeometry(2.96, 2.96, 1.24, 96, 1, true), flat("#ffffff", { map: drumTexture() }), -0.7);
-    mesh(new THREE.CylinderGeometry(3.08, 3.08, 0.17, 96), gold, -0.02);
+    mesh(new THREE.CylinderGeometry(2.96, 2.96, 1.24, 96, 1, true), this.drum, -0.7);
+    mesh(new THREE.CylinderGeometry(3.08, 3.08, 0.17, 96), snow, -0.02);
     mesh(new THREE.CylinderGeometry(3.14, 3.2, 0.2, 96), gold, -1.36);
-    mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.1, 96), teal, -1.3);
+    mesh(new THREE.CylinderGeometry(2.9, 2.9, 0.1, 96), gold, -1.3);
     stand.add(bake(drum));
     const canvas = document.createElement("canvas");
     canvas.width = 768; canvas.height = 176;
@@ -372,12 +377,12 @@ export class Stage {
 
   private buildGround() {
     const pts = [[2.86, -0.02], [2.8, 0.05], [2.3, 0.09], [1.2, 0.12], [0, 0.16]].map(([x, y]) => new THREE.Vector2(x, y));
-    const snow = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(24), 64), flat("#fff6f0"));
+    const snow = new THREE.Mesh(new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(24), 64), flat("#f8fafc"));
     snow.receiveShadow = true;
     this.world.add(snow);
     // Twelve dents in the snow show where the first circle goes.
     for (let i = 0; i < FULL_CIRCLE; i++) {
-      const m = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 32), new THREE.MeshBasicMaterial({ color: "#e61e8c", transparent: true, opacity: 0.6 }));
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.25, 32), new THREE.MeshBasicMaterial({ color: "#9fb2cc", transparent: true, opacity: 0.6 }));
       m.rotation.x = -Math.PI / 2;
       m.position.copy(this.slot(i).position).setY(0.125);
       this.marks.push(m);
@@ -481,7 +486,7 @@ export class Stage {
 
   private burst(at: THREE.Vector3) {
     const n = calm.matches ? 24 : 130, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), v = new Float32Array(n * 3);
-    const palette = ["#ffd23f", "#e61e8c", "#fff3d6", "#8fdcb4", "#6b5fd0"].map((h) => new THREE.Color(h));
+    const palette = ["#e9b949", "#b8202e", "#f8efdc", "#2f8a4c", "#c9d6e6"].map((h) => new THREE.Color(h));
     for (let i = 0; i < n; i++) {
       at.toArray(pos, i * 3);
       palette[i % palette.length].toArray(col, i * 3);
