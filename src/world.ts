@@ -4,7 +4,7 @@ import { bells, cross, parsley, thread, wolf } from "./cast.ts";
 import { flick } from "./flick.ts";
 import { bound, Flight, GAIT, inStep } from "./flight.ts";
 import { chimney, HOUSES } from "./village.ts";
-import { filmStatic, LAND, metre, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
+import { filmStatic, LAND, metre, air, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
 import { chime, footfall, howl, jingle, ring } from "./sound.ts";
 import type { Theme } from "./theme.ts";
 
@@ -115,6 +115,7 @@ export class World {
     hung.append(...bells.map((b) => this.creature("bell", b, "bell")));
     for (const [x, y, length] of [[652, 740, 2.1], [1296, 752, 1.75]]) { const f: Wolf = { el: this.creature("wolf", wolf, "wolf"), x, y, length, timers: [] }; this.pack.push(f); this.stand(f, x > LAND.w / 2 ? -1 : 1); }
     this.land.append(this.creature("fawn", fawn, "fawn"), ...this.pack.map((f) => f.el));
+    this.land.querySelector<HTMLElement>(".fawn")!.style.setProperty("--air", air(719).toFixed(3));
     const moon = this.creature("moon", "", "moon");
     moon.firstElementChild!.append(paintMoon(false), paintMoon(true));
     const santa = this.creature("sleigh", "", "sleigh");
@@ -172,6 +173,7 @@ export class World {
     f.el.style.left = `${((f.x - size / 2) / LAND.w) * 100}%`;
     f.el.style.top = `${((f.y - size * 0.7) / LAND.h) * 100}%`;
     f.el.style.transform = `scaleX(${face})`;
+    f.el.style.setProperty("--air", air(f.y).toFixed(3));
   }
 
   /** Sends a wolf bounding to a place in the painting. */
@@ -338,6 +340,7 @@ export class World {
     const left = Math.random() < 0.5, kind = this.herds++ % 2, picks = HERDS[kind];
     picks.forEach(([color, antlers], i) => {
       const d = this.creature("deer", deer(color, antlers), "deer");
+      d.style.setProperty("--air", air(630).toFixed(3));
       this.land.append(d);
       const w = this.land.clientWidth, size = d.clientWidth, hops = 10, wait = i * 420, time = hops * GAIT * 1000, frames: Keyframe[] = [];
       for (let k = 0; k <= hops * 10; k++) {

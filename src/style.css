@@ -65,6 +65,9 @@ button { cursor: pointer; }
 /* Sizes follow metre() in painting.ts: a stag is two metres to the tips of its antlers, a fawn just over one. */
 .deer { left: 0; top: 48.6%; width: 4.7%; }
 .step { display: none; } .step.on { display: inline; }
+/* The further off, the more of the winter air shows through, as in paintLand(). Fine lines go first. */
+.land .critter .body { opacity: calc(1 - var(--air, 0)); }
+.wolf .hair { opacity: calc(1 - var(--air, 0) * 3); transition: opacity 0.8s; }
 .sway { transform-origin: 162px 60px; animation: tilt 2.6s ease-in-out infinite alternate; }
 @keyframes tilt { from { transform: rotate(-2.5deg); } to { transform: rotate(3deg); } }
 .run { display: none; } .running .run { display: inline; } .running .stand { display: none; }

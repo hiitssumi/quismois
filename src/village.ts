@@ -16,14 +16,14 @@ export const HOUSES: Cottage[] = [
 /** The top of a cottage's chimney, where its smoke comes out. */
 export const chimney = (h: Cottage) => ({ x: h.x + 39 * h.k * h.flip, y: h.y - 142 * h.k });
 
-/** Drawn smaller than it is shown, which takes the hardness out of every line. */
-const SOFT = 0.86;
+/** Room for one cottage, and where the ground is in it. */
+const BOX = { w: 200, h: 176, floor: 150 };
 /** The washes fade every colour, so each starts out richer than it ends up. */
-const RICH = 1.45;
+const RICH = 1.35;
 
-export function village(onto: G, r: () => number, p: Snow, brushes: (g: G, r: () => number) => { dry: Dry }, night: boolean) {
+export function village(onto: G, r: () => number, p: Snow, brushes: (g: G, r: () => number) => { dry: Dry }, night: boolean, scale: number) {
   const sheet = document.createElement("canvas");
-  sheet.width = 208; sheet.height = 184;
+  sheet.width = BOX.w * scale; sheet.height = BOX.h * scale;
   const g = sheet.getContext("2d", { willReadFrequently: true })!, { dry } = brushes(g, r), { dry: lay } = brushes(onto, r);
   g.lineCap = g.lineJoin = "round";
   g.fillStyle = p.shade; g.fillRect(0, 0, 1, 1);
@@ -100,35 +100,29 @@ export function village(onto: G, r: () => number, p: Snow, brushes: (g: G, r: ()
     fill("M28 0V-24L32 -33L38 -36L44 -33L48 -24V0Z", door, [worn(c.door, -0.07)], 3); pane(33, -28, 10, 10, glass, "round"); steps(38, 20);
   };
 
-  /** Lets a finished drawing go soft: edges creep, pigment pools and fades, and the forest's mist settles over it. */
-  const soak = () => {
-    const { width: w, height: h } = sheet, from = g.getImageData(0, 0, w, h), to = g.createImageData(w, h), a = from.data, b = to.data;
+  /** Watercolour in the colour only: pigment pools and thins across the walls, while every line stays where it was drawn. */
+  const wash = () => {
+    const { width: w, height: h } = sheet, image = g.getImageData(0, 0, w, h), a = image.data;
     const grid = Array.from({ length: 1024 }, r), at = (x: number, y: number) => grid[((y & 31) << 5) | (x & 31)], ease = (t: number) => t * t * (3 - 2 * t);
     const noise = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4, sx = Math.round(x + (noise(x / 7, y / 7) - 0.5) * 3.4), sy = Math.round(y + (noise(x / 7 + 11, y / 7 + 5) - 0.5) * 3.4);
-      if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
-      const j = (sy * w + sx) * 4, wash = noise(x / 19 + 3, y / 15) * 0.65 + noise(x / 6, y / 6 + 9) * 0.35, veil = 0.04 + wash * 0.4, grain = (r() - 0.5) * 9;
-      for (let k = 0; k < 3; k++) b[i + k] = a[j + k] + (mist[k] - a[j + k]) * veil + grain;
-      b[i + 3] = a[j + 3] * (0.96 - Math.max(0, wash - 0.5) * 0.55);
+      const i = (y * w + x) * 4;
+      if (!a[i + 3]) continue;
+      const u = x / scale, v = y / scale, thin = (noise(u / 19 + 3, v / 15) * 0.65 + noise(u / 6, v / 6 + 9) * 0.35) * 0.34, grain = (r() - 0.5) * 7;
+      for (let k = 0; k < 3; k++) a[i + k] += (mist[k] - a[i + k]) * thin + grain;
     }
-    g.putImageData(to, 0, 0);
+    g.putImageData(image, 0, 0);
   };
 
   for (const c of HOUSES) {
     // Windows leave a little colour on the snow.
     for (let i = 0; i < 16; i++) lay(c.x - 70 + r() * 110, c.y + 5 + r() * 20, 14 + r() * 30, 0.08, 5, i % 3 ? p.warm : tone(...c.gable), night ? 0.28 : 0.14, 2);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.clearRect(0, 0, sheet.width, sheet.height);
-    g.setTransform(SOFT * c.k * c.flip, 0, 0, SOFT * c.k, sheet.width / 2, sheet.height * 0.86);
+    g.setTransform(scale * c.k * c.flip, 0, 0, scale * c.k, (BOX.w / 2) * scale, BOX.floor * scale);
     cottage(c);
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
-    soak();
-    const w = sheet.width / SOFT, h = sheet.height / SOFT;
-    // Two damp impressions a hair apart, so no edge is quite sharp.
-    onto.imageSmoothingEnabled = true; onto.imageSmoothingQuality = "high";
-    onto.globalAlpha = 0.5; onto.drawImage(sheet, c.x - w / 2 + 1.1, c.y - h * 0.86 + 0.8, w, h);
-    onto.globalAlpha = 0.84; onto.drawImage(sheet, c.x - w / 2, c.y - h * 0.86, w, h);
-    onto.globalAlpha = 1;
+    wash();
+    onto.drawImage(sheet, c.x - BOX.w / 2, c.y - BOX.floor, BOX.w, BOX.h);
     if (night) { const s = 120 * c.k, a = onto.createRadialGradient(c.x, c.y - 34, 0, c.x, c.y - 34, s); a.addColorStop(0, "rgba(240,190,130,.12)"); a.addColorStop(1, "rgba(240,190,130,0)"); onto.fillStyle = a; onto.fillRect(c.x - s, c.y - 34 - s, s * 2, s * 2); }
     // Snow banked up against the walls.
     for (let i = 0; i < 24; i++) lay(c.x + (-76 + r() * 124) * c.k, c.y - 2 + r() * 8, 20 + r() * 26, 0, 6, i % 4 ? p.white : p.shade, 0.7, -4);

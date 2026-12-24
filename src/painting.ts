@@ -76,9 +76,17 @@ export function paintSky(t: Theme, night: boolean) {
     Anything placed on the snow is sized by this, so animals, trees and houses always agree. */
 export const metre = (y: number) => Math.max(8, (y - 335) * 0.155);
 
+/** How much winter air lies between us and something standing at y: none up close, a pale veil at the far trees.
+    Houses, trees and animals all use it, so things at the same distance are equally clear. */
+export const air = (y: number) => 0.2 * Math.max(0, Math.min(1.3, (900 - y) / 360));
+
 export function paintLand(t: Theme, night: boolean) {
-  const { w: W, h: H, ground: Y } = LAND, [c, g] = canvas(W, H), r = seeded(77), p = palette(t, night), { dry, block, dot } = brushes(g, r);
+  const { w: W, h: H, ground: Y } = LAND, S = innerWidth > 800 ? Math.max(1, Math.min(1.5, devicePixelRatio)) : 1, [c, g] = canvas(W * S, H * S), r = seeded(77), p = palette(t, night), { dry, block, dot } = brushes(g, r);
   const ridge = (y: number, a: number, f: number, o: number): XY[] => { const e: XY[] = [[-20, H], [-20, y]]; for (let x = 0; x <= W; x += 40) e.push([x, y + Math.sin(x * f + o) * a + Math.sin(x * f * 2.7 + o) * a * 0.3]); e.push([W + 20, H]); return e; };
+
+  g.scale(S, S);
+  /** Lays a veil over everything painted so far. */
+  const veil = (from: number, to: number) => { g.save(); g.globalCompositeOperation = "source-atop"; g.globalAlpha = 1 - (1 - air(from)) / (1 - air(to)); g.fillStyle = p.shade; g.fillRect(0, 0, W, H); g.restore(); };
 
   /** Snow-laden fir: dark drooping boughs, white laid on top, ink scratched back in. */
   const fir = (x: number, base: number, h: number, near = 1) => {
@@ -114,10 +122,13 @@ export function paintLand(t: Theme, night: boolean) {
   for (let i = 0; i < 620; i++) { const x = r() * W, top = 60 + 70 * Math.abs(Math.sin(x * 0.0061 + 1)) + 46 * Math.abs(Math.sin(x * 0.019)); dry(x, 440 - r() * 30, top * (0.5 + r() * 0.6), -Math.PI / 2 + (r() - 0.5) * 0.3, 10 + r() * 14, i % 4 ? p.mist : p.pine, 0.32, 5); }
   block(ridge(428, 16, 0.004, 1), p.shade, [p.deep, p.shade, p.snow], 260, 13, 0.02);
   for (let i = 0; i < 24; i++) fir(i * 86 + r() * 50, 446 + r() * 12, 84 + r() * 92, 0.85);
+  veil(450, 507);
   block(ridge(474, 14, 0.0052, 3), p.snow, [p.shade, p.snow, p.white, p.deep], 420, 13, -0.03);
-  village(g, seeded(41), p, brushes, night);
+  village(g, seeded(41), p, brushes, night, S);
+  veil(507, 556);
   for (const [x, y, h] of [[40, 560, 300], [230, 540, 230], [390, 566, 330], [560, 560, 236], [775, 520, 150], [1090, 514, 156], [1190, 528, 190], [1562, 560, 330], [1640, 552, 250], [1800, 566, 340], [1960, 556, 270]]) fir(x, y, h);
   for (const [x, y, h] of [[500, 574, 290], [1850, 574, 250], [1560, 582, 330], [130, 580, 330], [1720, 584, 290]]) fan(x, y, h);
+  veil(556, 900);
   block(ridge(556, 9, 0.006, 5), p.snow, [p.white, p.snow, p.shade, p.snow], 420, 14, 0.02);
 
   // A frozen pond that holds the light of the village.
@@ -148,8 +159,13 @@ export function paintLand(t: Theme, night: boolean) {
     g.globalAlpha = 1;
     dry(x - k, y + 2, k * 2, 0, 4 + u * 5, p.white, 0.9, 3);
   }
-  // Saplings, toadstools and holly berries round the clearing.
-  for (const [x, y, h] of [[646, 722, 92], [1286, 704, 84], [90, 790, 250], [1424, 812, 190], [600, 884, 150], [1700, 850, 300], [330, 900, 250], [1940, 900, 330]]) { for (let i = 0; i < 12; i++) dry(x - h * 0.36 + r() * h * 0.2, y + r() * h * 0.08, h * (0.3 + r() * 0.35), 0.03, 6, p.deep, 0.32, 3); fir(x, y, h); for (let i = 0; i < 7; i++) dry(x - h * 0.3, y + 2 + r() * 7, h * 0.6, 0, 6, p.white, 0.7, -3); }
+  // Saplings, toadstools and holly berries round the clearing. The two far ones stand in the same air as the snow beneath them.
+  const sapling = (x: number, y: number, h: number) => { for (let i = 0; i < 12; i++) dry(x - h * 0.36 + r() * h * 0.2, y + r() * h * 0.08, h * (0.3 + r() * 0.35), 0.03, 6, p.deep, 0.32, 3); fir(x, y, h); for (let i = 0; i < 7; i++) dry(x - h * 0.3, y + 2 + r() * 7, h * 0.6, 0, 6, p.white, 0.7, -3); };
+  sapling(646, 722, 92); sapling(1286, 704, 84);
+  const thin = g.createLinearGradient(0, Y - 30, 0, 900);
+  thin.addColorStop(0, p.shade); thin.addColorStop(1, p.shade.replace("/ 1)", "/ 0)"));
+  g.globalAlpha = air(Y); g.fillStyle = thin; g.fillRect(0, Y - 26, W, 286); g.globalAlpha = 1;
+  for (const [x, y, h] of [[90, 790, 250], [1424, 812, 190], [600, 884, 150], [1700, 850, 300], [330, 900, 250], [1940, 900, 330]]) sapling(x, y, h);
   for (const [x, y, k] of [[706, 772, 0.5], [719, 777, 0.36], [1344, 771, 0.42], [1360, 777, 0.58], [1375, 772, 0.36], [560, 960, 0.8], [584, 968, 0.56]]) {
     block([[x - 5 * k, y], [x - 4 * k, y - 20 * k], [x + 4 * k, y - 20 * k], [x + 6 * k, y]], "#f3ead8", [p.shade], 4, 4 * k, 1.5);
     block([[x - 17 * k, y - 17 * k], [x - 13 * k, y - 28 * k], [x, y - 35 * k], [x + 13 * k, y - 28 * k], [x + 17 * k, y - 17 * k], [x, y - 14 * k]], "#b8301f", ["#8e1f1a", "#d1503a"], 10, 4 * k, 0.2);
