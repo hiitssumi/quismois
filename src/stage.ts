@@ -73,6 +73,7 @@ export class Stage {
   private glow = 0;
   private tweens = new Set<(dt: number) => boolean>();
   private clock = 0;
+  private glint = { value: 0 };
 
   constructor(private canvas: HTMLCanvasElement) {
     // Older and busier phones may refuse the best quality but manage a plainer one.
@@ -464,10 +465,10 @@ export class Stage {
 
   private buildGlass() {
     const glass = new THREE.Mesh(new THREE.SphereGeometry(R, 64, 48, 0, Math.PI * 2, 0, Math.PI * 0.72), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
+      transparent: true, depthWrite: false, uniforms: { uTime: this.glint },
       vertexShader: "varying vec3 vN, vV; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }",
       fragmentShader: /* glsl */ `
-        varying vec3 vN, vV;
+        varying vec3 vN, vV; uniform float uTime;
         float blob(vec3 n, vec3 d, float a, float b){ return smoothstep(a, b, dot(n, normalize(d))); }
         void main(){
           vec3 n = normalize(vN);
@@ -476,11 +477,13 @@ export class Stage {
           shine += blob(n, vec3(-.3, .78, .55), .996, .9975);
           shine += blob(n, vec3(.72, -.2, .6), .982, .986) * (1. - blob(n, vec3(.64, -.14, .7), .972, .978));
           shine = min(1., shine);
-          float ink = 1. - smoothstep(.115, .15, facing);
-          float band = 1. - smoothstep(.34, .37, facing);
+          // A clean white rim. It flares where the light catches it, and one glint travels slowly round.
+          float rim = 1. - smoothstep(.1, .15, facing), halo = pow(1. - smoothstep(.0, .5, facing), 2.2);
+          float turn = atan(n.y, n.x), catchLight = pow(max(0., cos(turn - 2.25)), 6.) + .55 * pow(max(0., cos(turn + .5)), 10.) + .9 * pow(max(0., cos(turn - uTime * .35)), 40.);
+          
           vec3 c = mix(vec3(.82, .93, 1.), vec3(1.), shine);
-          float a = max(shine * .92, .05 + band * .16);
-          gl_FragColor = vec4(mix(c, vec3(.09, .07, .17), ink), max(a, ink));
+          float a = max(shine * .92, .05 + halo * (.3 + .5 * min(1., catchLight)));
+          gl_FragColor = vec4(mix(c, vec3(1.), max(rim, halo)), max(a, rim * (.86 + .14 * min(1., catchLight))));
         }`,
     }));
     glass.position.copy(CENTER);
@@ -654,7 +657,7 @@ export class Stage {
       this.preview.group.position.y = FRONT.y + Math.sin(this.clock * 1.6) * 0.06;
     }
 
-    this.haloMat.uniforms.uTime.value = calm.matches ? 0 : this.clock;
+    this.haloMat.uniforms.uTime.value = this.glint.value = calm.matches ? 0 : this.clock;
     this.haloMat.uniforms.uOn.value = this.bulbsOn;
     this.haloMat.uniforms.uGlow.value = this.glow;
     this.warm.intensity = 2 * (this.bulbsOn / BULBS) + 3 * this.glow;

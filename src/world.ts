@@ -106,9 +106,10 @@ export class World {
 
   constructor() {
     const arc = el("arc");
-    for (let i = 0; i < 9; i++) {
-      const s = this.creature("star", cross, "cross"), a = Math.PI * (1 - (i + 0.5) / 9);
-      s.style.cssText = `left:${50 + Math.cos(a) * 43}%;top:${50 - Math.sin(a) * 43}%;--i:${i};--k:${i % 2 ? 0.62 : 1}`;
+    // Small glints strewn about the glass by hand: where round it, how far out, how big.
+    for (const [i, [turn, out, k]] of [[8, 46, 0.7], [21, 41, 0.32], [29, 48, 0.42], [47, 44, 0.9], [53, 37, 0.28], [71, 47, 0.36], [98, 45, 0.5], [104, 39, 0.26], [127, 48, 0.8], [139, 42, 0.34], [146, 34, 0.24], [163, 46, 0.48], [176, 40, 0.3], [193, 47, 0.62], [-11, 43, 0.4], [-19, 48, 0.28]].entries()) {
+      const s = this.creature("star", cross, "cross"), a = (turn * Math.PI) / 180;
+      s.style.cssText = `left:${50 + Math.cos(a) * out}%;top:${50 - Math.sin(a) * out}%;--i:${(i * 7) % 16};--k:${k}`;
       arc.append(s);
     }
     const hung = el("bells");

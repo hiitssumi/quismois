@@ -47,12 +47,20 @@ function brushed(shader: { fragmentShader: string }) {
     gl_FragColor.rgb += (smoothstep(.62, .85, pool) * .1 + (bh(floor(bp * .8)) - .5) * .045);`);
 }
 
-const outlineMat = new THREE.ShaderMaterial({
+/** Needles get a wetter mix: the wash thins to pale paper in soft patches. */
+function soaked(shader: { fragmentShader: string }) {
+  brushed(shader);
+  shader.fragmentShader = shader.fragmentShader.replace("(bh(floor(bp * .8)) - .5) * .045);", `$&
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * .62 + .32, .16 + .5 * smoothstep(.4, .78, bn(bp * .033 + 3.) * .7 + bn(bp * .11) * .3));`);
+}
+
+const drawn = (width: number, color: string) => new THREE.ShaderMaterial({
   side: THREE.BackSide,
-  vertexShader: "attribute vec3 hull; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vec3 n = normalize(normalMatrix * hull); p.xyz += n * .0021 * -p.z * .72; gl_Position = projectionMatrix * p; }",
-  fragmentShader: "void main(){ gl_FragColor = vec4(.09, .07, .17, 1.); }",
+  vertexShader: `attribute vec3 hull; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vec3 n = normalize(normalMatrix * hull); p.xyz += n * ${width} * -p.z * .72; gl_Position = projectionMatrix * p; }`,
+  fragmentShader: `void main(){ gl_FragColor = vec4(${color}, 1.); }`,
 });
-outlineMat.userData.shared = true;
+const outlineMat = drawn(0.0021, ".09, .07, .17"), softMat = drawn(0.0012, ".34, .25, .31");
+outlineMat.userData.shared = softMat.userData.shared = true;
 
 /** A slightly bigger ink-coloured copy behind a shape, which reads as a drawn line. */
 function outline(geo: THREE.BufferGeometry) {
@@ -79,7 +87,7 @@ function outline(geo: THREE.BufferGeometry) {
 }
 
 /** Merges a group into one mesh per material plus one outline, to keep a full tree fast. */
-export function bake(src: THREE.Object3D, ink = true) {
+export function bake(src: THREE.Object3D, line = outlineMat) {
   src.updateMatrixWorld(true);
   const back = src.matrixWorld.clone().invert(), byMat = new Map<THREE.Material, THREE.BufferGeometry[]>(), all: THREE.BufferGeometry[] = [];
   src.traverse((o) => {
@@ -98,7 +106,9 @@ export function bake(src: THREE.Object3D, ink = true) {
   const out = new THREE.Group();
   for (const [mat, list] of byMat) out.add(new THREE.Mesh(mergeGeometries(list), mat));
   shadowed(out);
-  if (ink) { const m = new THREE.Mesh(mergeGeometries(all), outlineMat); m.userData.ink = true; out.add(m); }
+  const m = new THREE.Mesh(mergeGeometries(all), line);
+  m.userData.ink = true;
+  out.add(m);
   return out;
 }
 
@@ -286,12 +296,15 @@ function foliage(style: TreeStyle) {
     g.translate(at.x, at.y, at.z);
     cards.push(g);
   }
-  const needles = new THREE.Mesh(mergeGeometries(cards), flat("#ffffff", { map: sprayMap, vertexColors: true, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide }));
+  // Painted twice: the needles themselves, then a thin wet pass over their edges that bleeds into whatever is behind.
+  const sprayed = mergeGeometries(cards), paintbox = { map: sprayMap, vertexColors: true, side: THREE.DoubleSide };
+  const needles = new THREE.Mesh(sprayed, flat("#ffffff", { ...paintbox, alphaTest: 0.26, alphaToCoverage: true })), bleed = new THREE.Mesh(sprayed, flat("#ffffff", { ...paintbox, transparent: true, depthWrite: false, opacity: 0.6 }));
+  for (const m of [needles, bleed]) m.material.onBeforeCompile = soaked;
   // Lights and ornaments land on this, just outside the needles.
   const hull = feather ? new THREE.Mesh(new THREE.ConeGeometry(WIDE * 1.06, TOP - BOTTOM + 0.05, 32).translate(0, (TOP + BOTTOM) / 2 + 0.05, 0), mat) : new THREE.Mesh(geo, mat);
   hull.userData.lift = feather ? 0 : 0.1;
   const group = new THREE.Group();
-  group.add(core, needles);
+  group.add(core, needles, bleed);
   return { group, hull };
 }
 
@@ -459,7 +472,7 @@ export function buildTree(style: TreeStyle): TreeBuild {
   trunk.position.y = 0.4;
   const base = new THREE.Group();
   base.add(trunk);
-  group.add(bake(base));
+  group.add(bake(base, softMat));
 
   group.add(leaves.group);
 
@@ -489,7 +502,7 @@ export function buildTree(style: TreeStyle): TreeBuild {
     const pearl = new THREE.SphereGeometry(0.036, 7, 5), white = flat("#f6ecd6");
     for (let i = 0; i < BULBS - 1; i++) { const m = new THREE.Mesh(pearl, white); m.position.lerpVectors(bulbs[i].position, bulbs[i + 1].position, 0.5).multiply(new THREE.Vector3(1.03, 1, 1.03)).y -= 0.12; trim.add(m); }
   }
-  group.add(bake(trim));
+  group.add(bake(trim, softMat));
 
   // One candle per gift. The order winds upward from the front.
   const sticks = new THREE.Group();
@@ -503,8 +516,8 @@ export function buildTree(style: TreeStyle): TreeBuild {
     group.add(c.group);
     return c;
   });
-  group.add(bake(sticks)); // all twelve in one go
-  const top = topper(style.topper), crown = bake(top.group);
+  group.add(bake(sticks, softMat)); // all twelve in one go
+  const top = topper(style.topper), crown = bake(top.group, softMat);
   group.add(crown);
   return { group, bulbs, topperMat: top.mat, candles };
 }

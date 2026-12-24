@@ -139,6 +139,21 @@ export function paintLand(t: Theme, night: boolean) {
   for (let i = 0; i < 150; i++) { const x = r() * W, y = 566 + r() * 56; g.globalAlpha = 0.75; g.lineWidth = 1.2; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + 1, y - 9, x + r() * 12 - 6, y - 12 - r() * 12); g.stroke(); }
   g.globalAlpha = 1;
 
+  // Everything behind the clearing is one soft watercolour: houses and trees go through the same damp paper together.
+  {
+    const k = 0.62, [small, d] = canvas(W * k, Y * k), [tile, q] = canvas(48, 48);
+    d.imageSmoothingQuality = g.imageSmoothingQuality = "high";
+    d.drawImage(c, 0, 0, W * S, Y * S, 0, 0, W * k, Y * k);
+    g.clearRect(0, 0, W, Y);
+    g.drawImage(small, 0, 0, W, Y);
+    g.globalAlpha = 0.45; g.drawImage(small, 1.2, 0.9, W, Y);
+    // Pigment pools in some places and thins to paper in others.
+    for (let x = 0; x < 48; x++) for (let y = 0; y < 48; y++) { q.globalAlpha = r() ** 2 * 0.62; q.fillStyle = r() < 0.62 ? p.snow : p.deep; q.fillRect(x, y, 1, 1); }
+    g.globalCompositeOperation = "source-atop";
+    for (const [size, alpha] of [[1900, 0.5], [620, 0.38]]) { g.globalAlpha = alpha; for (let x = 0; x < W; x += size) g.drawImage(tile, 1, 1, 46, 46, x, 0, size, size); }
+    g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+  }
+
   // Open snow in the clearing: long sweeps that get broader as they come nearer.
   g.fillStyle = p.snow; g.fillRect(0, Y - 26, W, H);
   for (let i = 0; i < 1500; i++) {
@@ -205,17 +220,20 @@ export function sprays() {
     g.beginPath(); g.rect((n & 1) * s, (n >> 1) * s, s, s); g.clip();
     g.translate((n & 1) * s + s / 2, (n >> 1) * s + s - 4);
     const bend = (r() - 0.5) * 46, spine = (u: number): XY => [bend * u * u, -u * (s - 34)];
-    for (let i = 0; i < 26; i++) { const u = r() * 0.8, [x, y] = spine(u), w = 15 + (1 - u) * 24; g.globalAlpha = 0.2 + r() * 0.3; g.fillStyle = ["#8c8c8c", "#a8a8a8", "#707070"][i % 3]; g.beginPath(); for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283, q = w * (0.7 + r() * 0.55); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * 1.1); } g.fill(); }
-    for (let i = 0; i < 230; i++) {
-      const u = r() ** 0.85, [x, y] = spine(u), side = i & 1 ? 1 : -1, len = (30 + 62 * (1 - u * 0.75)) * (0.6 + r() * 0.6), a = -Math.PI / 2 + side * (0.42 + r() * 0.62) * (1 - u * 0.45), v = Math.floor(95 + r() * 160);
-      const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len, nx = -Math.sin(a) * (1.3 + r() * 1.9), ny = Math.cos(a) * (1.3 + r() * 1.9);
-      g.globalAlpha = 0.6 + r() * 0.4; g.fillStyle = `rgb(${v},${v},${v})`;
+    for (let i = 0; i < 26; i++) { const u = r() * 0.8, [x, y] = spine(u), w = 17 + (1 - u) * 27; g.globalAlpha = 0.24 + r() * 0.3; g.fillStyle = ["#9a9a9a", "#b4b4b4", "#848484"][i % 3]; g.beginPath(); for (let k = 0; k < 12; k++) { const a = (k / 12) * 6.283, q = w * (0.7 + r() * 0.55); g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q * 1.1); } g.fill(); }
+    for (let i = 0; i < 135; i++) {
+      const u = r() ** 0.85, [x, y] = spine(u), side = i & 1 ? 1 : -1, len = (30 + 62 * (1 - u * 0.75)) * (0.6 + r() * 0.6), a = -Math.PI / 2 + side * (0.42 + r() * 0.62) * (1 - u * 0.45), v = Math.floor(122 + r() * 112);
+      const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len, fat = 2.4 + r() * 3.4, nx = -Math.sin(a) * fat, ny = Math.cos(a) * fat;
+      g.globalAlpha = 0.42 + r() * 0.45; g.fillStyle = `rgb(${v},${v},${v})`;
       g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo((x + ex) / 2 + nx * 2, (y + ey) / 2 + ny * 2 + 4, ex, ey); g.quadraticCurveTo((x + ex) / 2 - nx, (y + ey) / 2 - ny + 4, x, y); g.fill();
     }
     g.restore();
   }
   g.globalAlpha = 1;
-  return c;
+  // Pressed through a smaller sheet, so every stroke dries with a soft edge.
+  const [small, d] = canvas(s * 0.8, s * 0.8);
+  d.imageSmoothingQuality = "high"; d.drawImage(c, 0, 0, s * 0.8, s * 0.8);
+  return small;
 }
 
 /** The shadow of the drum, brushed onto the snow in rings. */

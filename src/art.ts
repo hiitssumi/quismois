@@ -94,15 +94,31 @@ export const fawn = svg("-14 -30 230 262", `<defs><linearGradient id="fawn" x1="
   <g fill="#3a0d2c"><ellipse class="eye" cx="142" cy="24" rx="4" ry="5.2"/><ellipse class="eye" cx="167" cy="27" rx="3.6" ry="5"/><path d="M149 47h11l-5 6z"/></g>
   <g fill="#fff"><circle cx="143.5" cy="22" r="1.4"/><circle cx="168" cy="25" r="1.3"/><circle cx="44" cy="82" r="3.4"/><circle cx="58" cy="76" r="2.8"/><circle cx="72" cy="82" r="3.4"/><circle cx="54" cy="92" r="2.6"/><circle cx="88" cy="76" r="2.8"/><circle cx="100" cy="84" r="2.4"/><circle cx="36" cy="94" r="2.4"/></g>`);
 
-export const cat = svg("0 0 170 120", `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-  <path fill="none" stroke-width="9" d="M34 80C14 82 4 66 12 52C18 42 28 48 24 56"/>
-  <path fill="#3a3342" d="M30 76C36 60 70 58 100 64C108 58 112 52 114 44L112 24L124 34C130 32 138 32 144 34L156 24L154 46C158 62 146 74 130 74C126 86 122 92 126 104L116 106L108 88C94 94 72 94 62 90L52 108L42 106L46 90C36 90 28 86 30 76Z"/>
-  <path class="wing" fill="#f8efdc" d="M72 64C60 44 40 30 22 26C30 18 42 18 50 22C46 14 50 8 58 6C76 16 92 40 92 62C86 68 78 68 72 64Z"/>
-  <path fill="none" d="M50 22q18 12 28 30M36 25q22 10 34 28"/>
-  <path fill="#b8202e" d="M114 32C116 14 130 2 152 4C164 6 168 16 164 24C158 14 150 16 154 32Z"/><path fill="#f8fafc" d="M110 34C110 27 116 27 134 27S158 27 158 34S152 39 134 38S110 41 110 34Z"/><circle cx="164" cy="25" r="6" fill="#f8fafc"/></g>
-  <g class="eye" fill="#f0c04a"><ellipse cx="127" cy="50" rx="5" ry="6"/><ellipse cx="144" cy="50" rx="5" ry="6"/></g>
-  <g fill="${INK}"><ellipse cx="128" cy="50" rx="1.800" ry="5"/><ellipse cx="145" cy="50" rx="1.800" ry="5"/></g>
-  <path d="M133 59h6l-3 4z" fill="#d98a8a"/><path d="M118 60l-14-2M118 64l-12 4M152 60l13-3M152 64l12 4" stroke="#f8efdc" stroke-width="1.500"/>`);
+export const cat = (() => {
+  const near = `<path stroke-width="14" d="M100 114C80 128 58 142 36 149"/><path stroke-width="13" d="M184 98C204 101 220 110 242 109"/>`, far = `<path stroke-width="12" d="M88 102C66 112 44 122 20 126"/><path stroke-width="11" d="M188 88C206 86 220 91 236 90"/>`;
+  const tail = `<path class="tail" stroke-width="9" d="M194 82C222 76 236 50 230 26C226 8 206 12 212 26"/>`;
+  const trunk = `<path d="M66 82C90 72 118 86 146 78C170 69 198 66 206 82C212 99 196 110 176 111C150 113 128 124 108 129C84 131 66 112 66 82Z"/>`;
+  const head = `<path d="M31 75C38 53 86 51 95 75C87 98 40 99 31 75Z"/><path d="M40 68L36 36L59 57Z"/><path d="M69 56L90 36L88 69Z"/>`;
+  const star = (x: number, y: number, r: number, turn: number) => `<path class="star" d="${Array.from({ length: 5 }, (_, i) => { const a = turn + (i / 5) * Math.PI * 2; return `M${x} ${y}L${(x + Math.cos(a) * r).toFixed(1)} ${(y + Math.sin(a) * r).toFixed(1)}`; }).join("")}"/>`;
+  const ruff = [[34, 104], [57, 119], [82, 118], [106, 102]], whiskers = [[4, 66], [1, 79], [6, 92], [121, 61], [126, 74], [119, 87]];
+  return svg("-6 -14 262 176", `
+  <g class="edge">${far}${tail}${near}${trunk}${head}</g>
+  <g class="fur"><g stroke="#544a60">${far}</g>${tail}${trunk}${near}</g>
+  <path d="M120 92q16-5 32-3M128 100q18-6 38-4M150 84q20-8 42-3M166 104q14-1 26-8M112 112q14-8 30-9M84 122q-14 9-28 15M202 104q14 5 26 5" fill="none" stroke="#9a8fae" stroke-width="1.300" stroke-linecap="round" opacity=".75"/>
+  <g class="wings" stroke="#d9728f" stroke-width="1.800" stroke-linejoin="round" stroke-linecap="round"><path class="wing" fill="#f9cfdbe0" d="M126 84C100 62 94 20 114 12C136 6 146 46 136 84Z"/><path class="wing" fill="#f4a9c0e8" d="M130 86C130 56 158 20 180 24C194 30 184 42 188 50C184 60 176 60 178 70C166 86 146 92 130 86Z"/>
+  <path class="wing" fill="none" stroke-width="1.100" d="M133 84C140 64 156 42 178 32M135 85C148 72 164 62 184 52M137 86C150 80 162 76 175 70"/></g>
+  <path fill="#e2607c" stroke="#a93a58" stroke-width="1.500" stroke-linejoin="round" d="M36 84L34 104L48 98L57 119L68 101L82 118L88 98L106 102L95 82C80 98 52 100 36 84Z"/>
+  <g fill="#8ea54e">${ruff.map(([x, y], i) => `<path d="M${x + (55 - x) * 0.42 + 4} ${y - 17}l4 6l-4 6l-4-6z" opacity="${i % 3 ? 1 : 0}"/>`).join("")}</g>
+  <g fill="#3f55c9">${ruff.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4"/>`).join("")}</g>
+  <g class="fur">${head}</g>
+  <path d="M42 62L40 45L53 57ZM74 56L86 45L85 64Z" fill="#b58496"/>
+  <path fill="#a9c266" stroke="#6f8438" stroke-width="1.500" stroke-linejoin="round" d="M50 58C58 53 70 53 78 57L82 -4Z"/><path fill="#e2607c" d="M58 54l6-9l5 8zM67 41l5-8l4 7l-4 7zM74 25l3-7l3 6l-3 6z"/><circle cx="82" cy="-5" r="5" fill="#f3cf62"/>
+  <g class="eye"><path fill="#fff7d0" d="M41 71C46 65 55 69 58 77C51 80 43 78 41 71Z"/><path fill="#fff7d0" d="M85 71C80 65 71 69 68 77C75 80 83 78 85 71Z"/><path stroke="#1b1521" stroke-width="2.200" stroke-linecap="round" d="M50 70.500v6M76 70.500v6"/></g>
+  <path d="M59.500 81h7l-3.500 4z" fill="#ef9aa9"/><path d="M63 85q-3 5-7 3M63 85q3 5 7 3" fill="none" stroke="#c9bdd6" stroke-width="1.300" stroke-linecap="round"/>
+  <g stroke="#e4daf0" stroke-width="1.200" fill="#e4daf0">${whiskers.map(([x, y]) => `<path d="M${x < 60 ? 42 : 84} ${80 + (y - 78) * 0.18}L${x} ${y}"/><circle cx="${x}" cy="${y}" r="2"/>`).join("")}</g>
+  <g class="star" fill="#f08aa4">${heart(18, 40, 1, -0.2)}</g>
+  <g stroke="#f08aa4" stroke-width="2.600" stroke-linecap="round" fill="none">${star(204, 146, 8, 0.3)}${star(150, 142, 6, 0.8)}${star(246, 62, 6, 0.1)}</g>`);
+})();
 
 // ---------- the 1960s dungeon card ----------
 

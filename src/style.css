@@ -52,16 +52,24 @@ button { cursor: pointer; }
 .strap { fill: none; stroke: #f0d9a4; stroke-width: 0.9; } .jingle { fill: none; stroke: #fffaf0; stroke-width: 2.2; stroke-linecap: round; }
 .contour * { fill: #1c1424; stroke: #1c1424; stroke-width: 9; stroke-linejoin: round; } .contour [fill="none"] { fill: none; stroke-width: 11; } .contour [fill^="url(#lamp"] { display: none; }
 .arc { position: absolute; left: var(--gx); top: var(--gy); width: calc(var(--gr) * 2); height: calc(var(--gr) * 2); translate: -50% -50%; }
-.cross { width: calc(17% * var(--k)); translate: -50% -50%; }
-.cross .body { animation: twinkle 3.6s steps(5) calc(var(--i) * -0.7s) infinite alternate; }
+.cross { width: calc(6.5% * var(--k) + 0.35rem); translate: -50% -50%; }
+.cross .body { animation: twinkle calc(2.6s + var(--i) * 0.17s) steps(5) calc(var(--i) * -0.7s) infinite alternate; }
 .bells { position: absolute; top: 0; left: 15.5rem; display: flex; gap: clamp(0.2rem, 0.8vw, 0.8rem); align-items: flex-start; }
 .bell { position: relative; width: clamp(1.9rem, 2.7vw, 2.6rem); }
 .bell .body { transform-origin: 50% 0; animation: sway 4.5s steps(9) infinite alternate; } .bell:nth-child(2) .body { animation-delay: -2s; } .bell:nth-child(3) .body { animation-delay: -3.4s; }
 .bell svg { filter: url(#print); }
 @keyframes twinkle { from { opacity: 0.55; scale: 0.8; } to { opacity: 1; scale: 1.06; } }
 @keyframes sway { from { rotate: -4deg; } to { rotate: 4deg; } }
-.cat { width: clamp(2.8rem, 4.2vw, 3.8rem); top: 30%; left: 0; animation: fly 58s linear -31s infinite reverse; }
-.cat svg { transform: scaleX(-1); }
+.cat { width: clamp(4.4rem, 6.6vw, 6.2rem); top: 30%; left: 0; animation: fly 58s linear -31s infinite reverse; }
+.cat .fur { fill: #2a2231; stroke: none; } .cat .fur path[stroke-width] { fill: none; stroke: #2a2231; stroke-linecap: round; } .cat .fur g path[stroke-width] { stroke: #544a60; }
+/* A pale cut-paper edge keeps black fur readable against the night. */
+.cat .edge { fill: #cdbfe0; stroke: #cdbfe0; stroke-width: 3.4; stroke-linejoin: round; stroke-linecap: round; } .cat .edge path[stroke-width] { fill: none; } .cat .edge path[stroke-width="14"] { stroke-width: 17; } .cat .edge path[stroke-width="13"] { stroke-width: 16; } .cat .edge path[stroke-width="12"] { stroke-width: 15; } .cat .edge path[stroke-width="11"] { stroke-width: 14; } .cat .edge path[stroke-width="9"] { stroke-width: 12; }
+.cat .wing { transform-box: view-box; transform-origin: 131px 86px; animation: flutter 0.7s steps(5) infinite alternate; }
+.cat .tail { transform-box: view-box; transform-origin: 194px 82px; animation: sway 1.4s steps(6) infinite alternate; }
+.cat svg { animation: glide 3.2s ease-in-out infinite alternate; }
+.cat .star { transform-box: fill-box; transform-origin: center; animation: twinkle 1.8s steps(5) infinite alternate; } .cat .star:nth-of-type(2n) { animation-delay: -0.9s; }
+@keyframes flutter { from { transform: rotate(-5deg); } to { transform: rotate(16deg) scaleY(0.72); } }
+@keyframes glide { from { transform: translateY(-5%) rotate(-3deg); } to { transform: translateY(5%) rotate(4deg); } }
 /* Sizes follow metre() in painting.ts: a stag is two metres to the tips of its antlers, a fawn just over one. */
 .deer { left: 0; top: 48.6%; width: 4.7%; }
 .step { display: none; } .step.on { display: inline; }
