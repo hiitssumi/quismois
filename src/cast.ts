@@ -2,23 +2,21 @@
 import { bone, burst, gallop, INK, leg, stag, svg } from "./art.ts";
 
 type Pt = [number, number, number];
-import { beast, eye } from "./paper.ts";
 
 const n = (v: number) => v.toFixed(1);
 const CREAM = "#f6ecd6";
 const seeded = (s: number) => () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
 
-const cross4 = (x: number, y: number, r: number) => { const q = r * 0.16; return `M${n(x)} ${n(y - r)}L${n(x + q)} ${n(y - q)}L${n(x + r)} ${n(y)}L${n(x + q)} ${n(y + q)}L${n(x)} ${n(y + r)}L${n(x - q)} ${n(y + q)}L${n(x - r)} ${n(y)}L${n(x - q)} ${n(y - q)}Z`; };
 const cut = (x: number, y: number, r: number, turn: number) => { let d = ""; for (let i = 0; i < 12; i++) { const a = turn + (i / 12) * Math.PI * 2, k = i % 2 ? r * 0.38 : r * (0.86 + ((i * 7) % 5) * 0.06); d += `${i ? "L" : "M"}${n(x + Math.cos(a) * k)} ${n(y + Math.sin(a) * k)}`; } return `${d}Z`; };
 
 /** Santa on his rounds: a scrolled red sleigh with a lantern at the back, and eight reindeer climbing away in pairs. */
-export const sleigh = (() => {
-  const GOLD = "#f0bd4a", r = seeded(77), line = (d: string, c: string, w: number, more = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
+export const { sled, team, defs } = (() => {
+  const GOLD = "#f0bd4a", line = (d: string, c: string, w: number, more = "") => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${more}/>`;
   const fluff = (...of: Parameters<typeof pelt>) => { const [coat, hair] = pelt(...of); return `<path fill="#fbfaf5" d="${coat}"/>${line(hair, "#a9b6cc", 1.1)}`; };
   const embroider = (at: number[][]) => at.map(([x, y, d]) => line(burst(x, y, d, 8), "#f3f7ff", 1.5) + line(burst(x, y, d * 0.55, 4), "#7fb4ff", 1.7) + `<circle cx="${x}" cy="${y}" r="${n(d * 0.2)}" fill="${GOLD}"/>`).join("");
   // A gilded star with one bright and one shaded face to every point.
   const staffStar = (x: number, y: number, d: number) => { let lit = "", dark = ""; const at = (a: number, q: number) => `${n(x + Math.sin(a) * q)} ${n(y - Math.cos(a) * q)}`; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, q = i % 2 ? d * 0.68 : d; lit += `M${n(x)} ${n(y)}L${at(a - 0.39, d * 0.36)}L${at(a, q)}Z`; dark += `M${n(x)} ${n(y)}L${at(a, q)}L${at(a + 0.39, d * 0.36)}Z`; } return `<path fill="#ffe9a6" d="${lit}"/><path fill="#c08a26" d="${dark}"/>`; };
-  const sled = `<circle cx="-10" cy="62" r="46" fill="url(#lamp)"/>${line("M18 44C6 34-8 36-10 48", "#2a1a24", 3)}<path fill="#2a1a24" d="M-19 52L-10 44L-1 52V76H-19Z"/><path fill="#ffe58a" d="M-15 55H-5V72H-15Z"/>
+  const art = `<circle cx="-10" cy="62" r="46" fill="url(#lamp)"/>${line("M18 44C6 34-8 36-10 48", "#2a1a24", 3)}<path fill="#2a1a24" d="M-19 52L-10 44L-1 52V76H-19Z"/><path fill="#ffe58a" d="M-15 55H-5V72H-15Z"/>
     <path fill="url(#sack)" d="M24 84C0 48 12 16 38 12L33-1Q45 6 58-2L53 11C78 20 84 60 70 92Z"/>${line("M36 12Q45 17 55 11", GOLD, 3.4)}${line("M30 30Q20 50 28 72M56 26Q64 46 60 66", "#4a3a1c", 1.8)}<path fill="#f6ecd6" d="${[[42, 28], [28, 44], [48, 48], [34, 64], [58, 62]].map(([x, q]) => cut(x, q, 5, x)).join("")}"/>
     <g class="sway"><path d="M149 98L175-34" stroke="#8a6424" stroke-width="5.5" stroke-linecap="round"/><path d="M148 98L174-34" stroke="${GOLD}" stroke-width="2" stroke-linecap="round"/><circle cx="173" cy="-14" r="5" fill="${GOLD}"/><circle cx="170" cy="8" r="4" fill="${GOLD}"/>
       <circle cx="177" cy="-52" r="34" fill="url(#lamp)"/>${staffStar(177, -52, 21)}
@@ -26,6 +24,7 @@ export const sleigh = (() => {
     ${fluff([[90, -10, 7], [83, 8, 8], [76, 26, 1.5]], 1, 8, 21, 0, 16)}
     <path fill="url(#robe)" d="${bone([[118, 40, 11], [142, 46, 11], [156, 34, 9]])}"/>${embroider([[136, 42, 6]])}
     <path fill="url(#robe)" d="M58 102C54 74 62 42 78 28C92 18 114 20 124 32C138 48 142 76 140 102Z"/>${line("M72 58Q64 78 66 98M132 60Q136 78 134 96", "#7a0f18", 2.4)}${embroider([[74, 76, 9], [88, 94, 6], [130, 88, 7], [68, 92, 4]])}
+    ${line("M60 70l12 -5M60 78l13 -5M59 86l13 -5M59 94l12 -5M128 66l10 4M129 74l10 4M130 82l10 4M130 90l10 4M31 36l-7 8M27 48l-6 8M26 60l-4 9M66 40l6 8M68 54l5 8M68 66l5 8", "#3d0a12", 1.5)}
     <path fill="#a5161f" d="M74 32C86 20 116 20 128 34L139 56C114 68 84 68 62 57Z"/>${line("M67 51C88 60 114 60 135 50", "#23408f", 7)}<path fill="#f3f7ff" d="${[70, 80, 90, 101, 112, 122, 131].map((x, k) => { const q = [52, 55, 57, 57.5, 57, 55, 52][k]; return `M${x - 3.6} ${q}L${x} ${q - 3.4}L${x + 3.6} ${q}L${x} ${q + 3.4}Z`; }).join("")}"/>${line("M68 46C88 55 114 55 133 45", GOLD, 1.4)}
     ${fluff([[61, 59, 4], [82, 67, 5], [101, 69, 5], [120, 67, 5], [141, 57, 4]], 1, 5, 22, 0, 20)}
     ${fluff([[78, 34, 7], [88, 24, 8], [102, 22, 8], [118, 25, 8], [127, 36, 6]], 1, 5, 23, 0, 24)}
@@ -39,19 +38,11 @@ export const sleigh = (() => {
     <path fill="url(#robe)" d="${bone([[78, 52, 11], [98, 82, 11.5], [126, 78, 9]])}"/>${embroider([[88, 70, 7], [108, 82, 6]])}${fluff([[126, 90, 5], [133, 78, 6.5], [128, 66, 5]], 1, 4, 28, 0, 9)}<path fill="#5a3420" d="M134 70C142 64 153 66 153 74C153 82 144 86 137 83C132 79 131 74 134 70Z"/>
     ${line("M2 148H150C184 148 194 116 172 108C158 104 150 118 162 124", "#9a6a34", 5.5)}${line("M40 146C30 134 46 128 42 116M42 146C54 136 46 128 56 118M108 146C98 134 114 128 110 116M112 146C124 136 116 128 126 116", GOLD, 3.5)}
     <path fill="#2b7058" d="M22 34C4 26-6 46 8 54C16 56 20 50 17 45C24 88 30 120 62 120H122C152 120 168 92 156 68C148 56 132 62 132 74C134 90 118 96 98 92C74 88 60 80 52 56C46 40 36 34 22 34Z"/>
+    ${line("M30 62l8 -5M33 72l12 -8M37 82l12 -8M42 92l12 -8M48 101l12 -8M56 109l12 -8M66 114l12 -8M146 74l8 6M144 84l10 6M140 94l10 6M132 103l10 5", "#123a2c", 1.6)}
     ${line("M23 37C40 38 46 44 51 58C60 82 76 90 98 94C122 97 137 90 134 74", GOLD, 3.2)}${line("M40 84C52 78 60 90 52 97C46 101 41 94 47 91M56 102C74 90 88 100 82 109C76 114 70 106 77 103M94 108C106 98 122 102 118 110M130 104C146 98 148 82 140 82C134 84 138 91 142 88", GOLD, 2.6)}`;
-  // Two abreast, each pair a little higher and steeper than the one behind.
-  const pairs = [[222, 128, -4], [322, 104, -10], [420, 62, -19], [506, 4, -31]], coats = [["#9a5a34", "#e2b98a"], ["#7a4630", "#c99a70"], ["#b8743f", "#efd2a2"], ["#8a4a2c", "#d6a878"], ["#e9d9bd", "#fffaf0"], ["#a4633a", "#e6c08a"], ["#80492f", "#cfa27a"], ["#c08048", "#f3d9ab"]];
-  const spot = (i: number, far: boolean) => { const [x, y, a] = pairs[i]; return [x + (far ? 28 : 0), y - (far ? 34 : 0), a]; };
-  const team = (far: boolean) => pairs.map((_, i) => { const [x, y, a] = spot(i, far), k = i * 2 + (far ? 1 : 0), [coat, pale] = coats[k];
-    return `<g transform="translate(${n(x)} ${n(y)}) rotate(${a}) scale(${far ? 0.36 : 0.4}) translate(-112 -58)"><g class="hoof" style="--i:${k}">${stag(coat, true, "sleigh", i * 0.21 + (far ? 0.4 : 0), pale)}</g></g>`; }).join("");
-  const rein = (far: boolean) => { let d = "M149 146", at = [149, 146]; pairs.forEach((_, i) => { const [x, y] = spot(i, far), to = [x + 27, y + 4]; d += `Q${n((at[0] + to[0]) / 2)} ${n((at[1] + to[1]) / 2 + 9)} ${n(to[0])} ${n(to[1])}`; at = to; }); return line(d, "#f0d9a4", 1.6) + line(d, "#fffaf0", 4.5, 'stroke-dasharray="0 13"'); };
-  // Stardust streaming out behind, curling under and away.
-  let dust = "", big = "";
-  for (let i = 0; i < 190; i++) { const u = r() ** 0.8, x = 40 - u * 290, y = 214 + Math.sin(u * 5.2) * 34 + u * 10 + (r() - 0.5) * (12 + u * 46), k = (1 - u * 0.65) * (0.7 + r() * 2); dust += `M${n(x)} ${n(y)}h${n(k * 0.1)}`; if (i % 13 === 0) big += cross4(x, y - 5, 5 + r() * 6 * (1 - u)); }
-  return svg("-250 -120 870 400", `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffe88f" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd55e" stop-opacity=".4"/><stop offset="1" stop-color="#ffd55e" stop-opacity="0"/></radialGradient><linearGradient id="robe" x1="0" y1="0" x2="1" y2="0.6"><stop offset="0" stop-color="#8e1320"/><stop offset=".55" stop-color="#cf2430"/><stop offset="1" stop-color="#a5161f"/></linearGradient><linearGradient id="sack" x1="0" x2="1"><stop offset="0" stop-color="#54451f"/><stop offset="1" stop-color="#8d7434"/></linearGradient></defs>
-    <g class="dust">${line(dust, "#ffeeb8", 3)}<path d="${big}" fill="#fff6d8"/></g>
-    ${team(true)}${rein(true)}<g transform="translate(14 86) scale(.92)"><g class="sled-sway">${sled}</g></g>${team(false)}${rein(false)}`);
+  const coats = [["#9a5a34", "#e2b98a"], ["#7a4630", "#c99a70"], ["#b8743f", "#efd2a2"], ["#8a4a2c", "#d6a878"], ["#e9d9bd", "#fffaf0"], ["#a4633a", "#e6c08a"], ["#80492f", "#cfa27a"], ["#c08048", "#f3d9ab"]];
+  // A heavy ink contour under the whole drawing, the way a woodcut holds its colours in.
+  return { sled: `<g class="contour">${art}</g>${art}`, team: coats.map(([coat, pale]) => { const one = stag(coat, true, "sleigh", pale); return `<g class="contour">${one}</g>${one}`; }), defs: `<defs><radialGradient id="lamp"><stop offset="0" stop-color="#ffe88f" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd55e" stop-opacity=".4"/><stop offset="1" stop-color="#ffd55e" stop-opacity="0"/></radialGradient><linearGradient id="robe" x1="0" y1="0" x2="1" y2="0.6"><stop offset="0" stop-color="#8e1320"/><stop offset=".55" stop-color="#cf2430"/><stop offset="1" stop-color="#a5161f"/></linearGradient><linearGradient id="sack" x1="0" x2="1"><stop offset="0" stop-color="#54451f"/><stop offset="1" stop-color="#8d7434"/></linearGradient></defs>` };
 })();
 
 /** A limb covered in fur. Hair lies along `way` (1 follows the points, -1 runs back up them) and ripples with `wave`. */
@@ -106,8 +97,6 @@ export const wolf = (() => {
   });
   return svg("-78 -44 262 188", `<g class="stand">${stand}</g><g class="run">${run}</g>`);
 })();
-
-export const dove = svg("-10 -30 140 130", beast([[[16, 54, 4], [48, 48, 12], [80, 38, 10], [94, 30, 8]], [[94, 30, 7], [112, 33, 1.5]], [[18, 54, 7], [-6, 62, 6], [-8, 60, 5]]], "#fffaf0", "var(--deep)", `<g class="wing">${beast([[[60, 42, 11], [44, 6, 13], [16, -20, 2]], [[54, 40, 9], [26, 12, 10], [-2, 4, 2]]], "#fffaf0", "var(--deep)", "", 3)}</g>${eye(95, 28, INK, 2.2)}`, 3));
 
 /** A cross-shaped star with a breath of light round it. */
 export const cross = svg("-50 -70 100 140", `<defs><radialGradient id="cross"><stop offset="0" stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle r="34" fill="url(#cross)"/><path fill="#fffdf4" d="M0-66C2-14 4-6 40 0C4 6 2 14 0 66C-2 14-4 6-40 0C-4-6-2-14 0-66Z"/>`);

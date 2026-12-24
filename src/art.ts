@@ -62,14 +62,14 @@ export function leg(x: number, y: number, p: number, thigh: number, shin: number
 /** Eight drawings shown one after another, like a flick book. */
 export const gallop = (draw: (p: number) => string) => Array.from({ length: 8 }, (_, i) => `<g class="step" style="--s:${i}">${draw(i / 8)}</g>`).join("");
 
-/** A long-necked paper deer from an old Christmas card. `flat` has an ink line printed slightly off, `brushed` is dry-brushed and starry, `sleigh` wears a harness. */
-export function stag(fill: string, antlers = true, style: "flat" | "brushed" | "sleigh" = "flat", off = 0, horns = fill) {
+/** A long-necked paper deer from an old Christmas card. `flat` has an ink line printed slightly off; `sleigh` wears a harness. */
+export function stag(fill: string, antlers = true, style: "flat" | "sleigh" = "flat", horns = fill) {
   const line = INK, flat = style === "flat";
-  const slim = (x: number, y: number, p: number, w: number) => { const [a, b, c, d] = leg(x, y, p + off, 48, 58, w); return bone([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, w * 0.66], [b[0], b[1], 4.2], [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2, 2.8], [c[0], c[1], 2.3], [d[0], d[1], 1.7]]); };
+  const slim = (x: number, y: number, p: number, w: number) => { const [a, b, c, d] = leg(x, y, p, 48, 58, w); return bone([a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, w * 0.66], [b[0], b[1], 4.2], [(b[0] + c[0]) / 2, (b[1] + c[1]) / 2, 2.8], [c[0], c[1], 2.3], [d[0], d[1], 1.7]]); };
   const print = (d: string) => !flat ? `<path d="${d}"/>` : `<path d="${d}"/><path d="${d}" transform="translate(2.2 1.8)" fill="none" stroke="${line}" stroke-width="1.7"/>`;
   const body = "M36 84C38 69 52 64 72 68C104 74 134 74 150 62C164 50 167 20 168-4C168-18 176-28 188-26C199-23 212-14 226-8C231-5 230 1 223 2C212 3 202 4 195 9C189 30 196 56 193 78C189 99 172 108 152 105C122 100 100 92 82 104C68 115 48 114 40 103C35 97 34 91 36 84Z";
   const horn = (p: P[]) => bone(p);
-  return `<g fill="${fill}" stroke-linejoin="round" stroke-linecap="round"${style === "brushed" ? ' filter="url(#brush)"' : ""}>
+  return `<g fill="${fill}" stroke-linejoin="round" stroke-linecap="round">
     <g opacity="0.820">${gallop((p) => print(slim(72, 94, p + 0.65, 13)) + print(slim(160, 92, p + 0.13, 11)))}</g>
     ${antlers ? `<g fill="${horns}">${print([horn([[181, -23, 3.4], [166, -48, 3.2], [158, -80, 2.4], [170, -118, 0.7]]), horn([[167, -46, 2.6], [150, -58, 2], [142, -82, 0.6]]), horn([[159, -74, 2.2], [146, -88, 1.6], [143, -110, 0.6]]), horn([[159, -84, 2], [174, -92, 1.4], [181, -108, 0.6]]),
       horn([[187, -24, 3.2], [199, -48, 3], [214, -74, 2.3], [210, -112, 0.7]]), horn([[200, -50, 2.4], [215, -54, 1.8], [228, -72, 0.6]]), horn([[212, -70, 2], [228, -80, 1.5], [234, -100, 0.6]]), horn([[213, -82, 1.8], [200, -92, 1.3], [196, -108, 0.6]])].join(""))}</g>` : ""}
@@ -77,9 +77,8 @@ export function stag(fill: string, antlers = true, style: "flat" | "brushed" | "
     ${gallop((p) => print(slim(54, 92, p + 0.52, 13)) + print(slim(174, 90, p, 12)))}
     ${print(body)}
     ${print("M173-20C160-25 150-36 147-50C162-47 175-37 181-25Z")}
-    ${style === "brushed" ? "" : `<path fill="none" stroke="${line}" stroke-width="2.2" d="M190-10q6-5 12-0.5M209-1q6 1 10-2"/><circle cx="226" cy="-5" r="3" fill="${line}"/>`}</g>
-    ${style === "sleigh" ? `<path fill="none" stroke="#c3261f" stroke-width="7" stroke-linecap="round" d="M158 56Q176 68 194 60M118 72Q124 88 119 102"/><circle cx="180" cy="67" r="6" fill="#f0bd4a"/>` : ""}
-    ${style === "brushed" ? `<g stroke="#fff6e2" stroke-width="2" stroke-linecap="round"><path d="${burst(160, 82, 13, 8)}"/></g><g fill="#fff6e2"><circle cx="136" cy="78" r="2.4"/><circle cx="142" cy="92" r="1.8"/><circle cx="126" cy="86" r="1.6"/><circle cx="112" cy="80" r="2.2"/><circle cx="66" cy="80" r="2.4"/><circle cx="78" cy="87" r="1.8"/><circle cx="60" cy="92" r="1.7"/><circle cx="176" cy="64" r="1.8"/></g>` : ""}`;
+    <path fill="none" stroke="${line}" stroke-width="2.2" d="M190-10q6-5 12-0.5M209-1q6 1 10-2"/><circle cx="226" cy="-5" r="3" fill="${line}"/></g>
+    ${style === "sleigh" ? `<path fill="none" stroke="#c3261f" stroke-width="7" stroke-linecap="round" d="M158 56Q176 68 194 60M118 72Q124 88 119 102"/><circle cx="180" cy="67" r="6" fill="#f0bd4a"/>` : ""}`;
 }
 export const deer = (...of: Parameters<typeof stag>) => svg("-46 -128 330 336", stag(...of));
 
@@ -94,11 +93,6 @@ export const fawn = svg("-14 -30 230 262", `<defs><linearGradient id="fawn" x1="
   <g fill="#e0246c" opacity="0.550"><path d="M142 3C150-1 162 0 168 5C160 12 158 24 156 34C152 22 150 12 142 3Z"/></g>
   <g fill="#3a0d2c"><ellipse class="eye" cx="142" cy="24" rx="4" ry="5.2"/><ellipse class="eye" cx="167" cy="27" rx="3.6" ry="5"/><path d="M149 47h11l-5 6z"/></g>
   <g fill="#fff"><circle cx="143.5" cy="22" r="1.4"/><circle cx="168" cy="25" r="1.3"/><circle cx="44" cy="82" r="3.4"/><circle cx="58" cy="76" r="2.8"/><circle cx="72" cy="82" r="3.4"/><circle cx="54" cy="92" r="2.6"/><circle cx="88" cy="76" r="2.8"/><circle cx="100" cy="84" r="2.4"/><circle cx="36" cy="94" r="2.4"/></g>`);
-
-export const bird = (body: string, wing: string) => svg("0 0 120 90", `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
-  <path fill="${body}" d="M4 40L28 44C34 28 56 24 74 32C80 22 96 20 102 32L117 38L101 43C98 62 76 72 54 66C42 63 34 56 28 52L6 56L16 48Z"/>
-  <path class="wing" fill="${wing}" d="M48 42C40 26 30 14 16 6C40 4 66 12 74 38C68 50 54 52 48 42Z"/>
-  <path fill="none" d="M46 28q8 2 12 10M36 16q12 4 20 16"/><circle cx="93" cy="32" r="2.500" fill="${INK}"/></g>`);
 
 export const cat = svg("0 0 170 120", `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
   <path fill="none" stroke-width="9" d="M34 80C14 82 4 66 12 52C18 42 28 48 24 56"/>

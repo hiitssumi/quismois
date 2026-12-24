@@ -1,7 +1,8 @@
 // Everything around the globe: the painting, the creatures you can poke, and the weather.
-import { bird, burst, cat, deer, fawn } from "./art.ts";
-import { bells, cross, dove, wolf, parsley, sleigh, thread } from "./cast.ts";
-import { filmStatic, LAND, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
+import { burst, cat, deer, fawn } from "./art.ts";
+import { bells, cross, parsley, thread, wolf } from "./cast.ts";
+import { bound, Flight, GAIT, inStep } from "./flight.ts";
+import { filmStatic, LAND, metre, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
 import { chime } from "./sound.ts";
 import type { Theme } from "./theme.ts";
 
@@ -31,8 +32,8 @@ export function sprinkle(x: number, y: number, count = 9, spread = 60) {
   for (let i = 0; i < count; i++) sparkle(x + (Math.random() - 0.5) * spread, y + (Math.random() - 0.5) * spread, 16 + Math.random() * 24, COLORS[i % 4]);
 }
 
-type Creature = "deer" | "bird" | "cat" | "star" | "fawn" | "moon" | "sleigh" | "wolf" | "bell";
-/** Two herds from two old cards: one dry-brushed and trailing stars, one cut from flat bright paper. */
+type Creature = "deer" | "cat" | "star" | "fawn" | "moon" | "sleigh" | "wolf" | "bell";
+/** Two herds from two old cards: plum, gold and white, then gold, magenta and orange. */
 const HERDS = [[["#2a1a3a", true], ["#a8791f", true], ["#fffaf0", true]], [["#d9a21b", false], ["#d11a62", true], ["#ee5a2c", false]]] as const;
 
 /** Snow falling in front of the picture. A gust fills the whole screen for a few seconds. */
@@ -85,13 +86,14 @@ class Weather {
 }
 
 /** A wolf, and where it stands in the painting (in the painting's own units). */
-type Wolf = { el: HTMLElement; x: number; y: number; size: number; move?: Animation; timers: number[] };
+type Wolf = { el: HTMLElement; x: number; y: number; length: number; move?: Animation; timers: number[] };
 const HOUSES = [[655, 505], [1318, 510], [915, 494]];
 
 export class World {
   private root = el("world");
   private land = el("land");
   private weather = new Weather();
+  private flight = new Flight();
   private herdAt = 0;
   private herds = 0;
   private painted?: Theme;
@@ -110,13 +112,15 @@ export class World {
     }
     const hung = el("bells");
     hung.append(...bells.map((b) => this.creature("bell", b, "bell")));
-    for (const [x, y, size] of [[640, 676, 190], [1296, 752, 128]]) { const f: Wolf = { el: this.creature("wolf", wolf, "wolf"), x, y, size, timers: [] }; f.el.style.width = `${size / 20}%`; this.pack.push(f); this.stand(f, x > LAND.w / 2 ? -1 : 1); }
+    for (const [x, y, length] of [[652, 740, 2.1], [1296, 752, 1.75]]) { const f: Wolf = { el: this.creature("wolf", wolf, "wolf"), x, y, length, timers: [] }; this.pack.push(f); this.stand(f, x > LAND.w / 2 ? -1 : 1); }
     this.land.append(this.creature("fawn", fawn, "fawn"), ...this.pack.map((f) => f.el));
     const moon = this.creature("moon", "", "moon");
     moon.firstElementChild!.append(paintMoon(false), paintMoon(true));
+    const santa = this.creature("sleigh", "", "sleigh");
+    santa.firstElementChild!.append(this.flight.svg);
     this.root.append(moon, arc,
-      this.creature("sleigh", sleigh, "sleigh"),
-      this.land, this.creature("bird", dove, "bird one"), this.creature("bird", bird("#b8202e", "#8f1622"), "bird two"), this.creature("bird", dove, "bird three"), this.creature("cat", cat, "cat"), hung);
+      santa,
+      this.land, this.creature("cat", cat, "cat"), hung);
     document.body.prepend(this.root);
     document.getElementById("stage")!.after(this.weather.canvas, el("corner tl", thread), el("corner tr", thread), el("corner bl", parsley), el("corner br", parsley));
     const css = document.documentElement.style;
@@ -131,7 +135,10 @@ export class World {
     addEventListener("pointermove", follow);
     addEventListener("pointerdown", follow);
     addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") { this.weather.pointer = { x: -999, y: -999 }; this.look.tx = this.look.ty = 0; } });
-    this.weather.onFrame = (dt) => this.drift(dt);
+    this.weather.onFrame = (dt) => { this.drift(dt); this.flight.tick(); };
+    // The same sparkles that follow the mouse, left behind in the air. None over the panel.
+    this.flight.onSpark = (x, y) => { if (x > 0 && x < innerWidth && !document.elementsFromPoint(x, y).some((e) => e.id === "panel" || e.closest("dialog, .leap"))) sparkle(x, y, 8 + Math.random() * 13, COLORS[Math.floor(Math.random() * 4)]); };
+    if (calm.matches) this.flight.tick(true);
     if (!calm.matches) {
       const often = (first: number, every: number, what: () => void) => { setTimeout(what, first); setInterval(() => { if (!document.hidden) what(); }, every); };
       often(2500, 14_000, () => this.herd());
@@ -154,12 +161,13 @@ export class World {
     this.root.querySelectorAll(".sky > canvas").forEach((e) => shift(e, 14));
     this.root.querySelectorAll(".moon").forEach((e) => shift(e, 34));
     this.root.querySelectorAll(".land").forEach((e) => shift(e, 26));
-    document.querySelectorAll(".corner").forEach((e) => shift(e, 60));
   }
 
   private stand(f: Wolf, face: number) {
-    f.el.style.left = `${((f.x - f.size / 2) / LAND.w) * 100}%`;
-    f.el.style.top = `${((f.y - f.size * 0.7) / LAND.h) * 100}%`;
+    const size = f.length * metre(f.y);
+    f.el.style.width = `${size / 20}%`;
+    f.el.style.left = `${((f.x - size / 2) / LAND.w) * 100}%`;
+    f.el.style.top = `${((f.y - size * 0.7) / LAND.h) * 100}%`;
     f.el.style.transform = `scaleX(${face})`;
   }
 
@@ -169,18 +177,20 @@ export class World {
     const box = f.el.getBoundingClientRect(), land = this.land.getBoundingClientRect(), k = LAND.w / land.width;
     f.timers.forEach(clearTimeout);
     if (f.move) { f.x = (box.left + box.width / 2 - land.left) * k; f.y = (box.bottom - land.top) * k; f.move.cancel(); }
-    const dx = x - f.x, dy = y - f.y, far = Math.hypot(dx, dy), hops = Math.max(1, Math.round(far / (f.size * 0.95))), time = hops * (230 + f.size), face = dx < 0 ? -1 : 1, from = { x: f.x, y: f.y };
+    // It grows as it comes nearer and shrinks as it runs off.
+    const size = f.length * metre(y), was = (f.length * metre(f.y)) / size;
+    const dx = x - f.x, dy = y - f.y, far = Math.hypot(dx, dy), hops = Math.max(1, Math.round(far / (size * 0.95))), time = hops * (250 + size), face = dx < 0 ? -1 : 1, from = { x: f.x, y: f.y };
     if (far < 12) return;
     Object.assign(f, { x, y });
     this.stand(f, face);
     f.el.classList.add("running");
     const frames: Keyframe[] = [];
-    for (let i = 0; i <= hops * 2; i++) { const u = 1 - i / (hops * 2), up = i % 2; frames.push({ transform: `translate(${(-dx * u) / k}px, ${(-dy * u - (up ? f.size * 0.3 : 0)) / k}px) scaleX(${face}) rotate(${up ? 0 : i % 4 ? 7 : -7}deg)`, easing: up ? "ease-in" : "ease-out" }); }
+    for (let i = 0; i <= hops * 2; i++) { const u = 1 - i / (hops * 2), up = i % 2; frames.push({ transform: `translate(${(-dx * u) / k}px, ${(-dy * u - (up ? size * 0.3 : 0)) / k}px) scaleX(${face}) scale(${1 + (was - 1) * u}) rotate(${up ? 0 : i % 4 ? 7 : -7}deg)`, easing: up ? "ease-in" : "ease-out" }); }
     f.move = f.el.animate(frames, { duration: time, delay, fill: "backwards" });
     f.move.onfinish = () => { f.el.classList.remove("running"); f.move = undefined; };
     f.timers = Array.from({ length: hops }, (_, i) => window.setTimeout(() => {
       const u = (i + 1) / hops, m = el("print");
-      m.style.cssText = `left:${((from.x + dx * u) / LAND.w) * 100}%;top:${((from.y + dy * u) / LAND.h) * 100}%;width:${f.size / 90}%`;
+      m.style.cssText = `left:${((from.x + dx * u) / LAND.w) * 100}%;top:${((from.y + dy * u) / LAND.h) * 100}%;width:${(size * (1 + (was - 1) * (1 - u))) / 90}%`;
       this.land.insertBefore(m, this.land.querySelector(".critter"));
       m.animate([{ opacity: 0.6 }, { opacity: 0.6, offset: 0.7 }, { opacity: 0 }], { duration: 9000, fill: "forwards" }).onfinish = () => m.remove();
     }, delay + (time * (i + 1)) / hops));
@@ -285,24 +295,24 @@ export class World {
   poke(c: HTMLElement, x: number, y: number) {
     const kind = c.dataset.critter as Creature, body = c.querySelector<HTMLElement>(".body")!;
     sprinkle(x, y);
-    chime(kind === "cat" ? "meow" : kind === "bird" ? "tweet" : kind === "bell" ? "bell" : kind === "wolf" ? "howl" : "poke");
+    chime(kind === "cat" ? "meow" : kind === "bell" ? "bell" : kind === "wolf" ? "howl" : "poke");
     if (kind === "deer" || kind === "fawn") this.herd();
     if (kind === "wolf") this.howl(c);
+    if (kind === "sleigh") this.flight.cheer();
     if (kind === "moon") { c.classList.add("awake"); setTimeout(() => c.classList.remove("awake"), 2600); }
     if (calm.matches) return;
     const to = (...list: string[]): Keyframe[] => ["none", ...list, "none"].map((transform) => ({ transform }));
     const moves: Record<Creature, Keyframe[]> = {
       moon: to("rotate(10deg) scale(1.08)", "rotate(-7deg) scale(1.05)"),
       star: to("scale(1.9) rotate(45deg)", "scale(.6) rotate(90deg)", "scale(1.4)"),
-      bird: [{ transform: "none" }, { transform: "translate(70px,-90px) rotate(-30deg)" }, { transform: "translate(150px,-20px) rotate(170deg)" }, { transform: "translate(60px,50px) rotate(300deg)" }, { transform: "rotate(360deg)" }],
       cat: [{ transform: "none" }, { transform: "translateY(-70px) rotate(-190deg)" }, { transform: "rotate(-360deg)" }],
       fawn: to("translateY(-40px) rotate(-8deg)", "none", "translateY(-22px) rotate(6deg)"),
       deer: to("translateY(-90px) rotate(-14deg)"),
-      sleigh: to("translateY(-50px) rotate(-10deg)", "translateY(20px) rotate(8deg)"),
+      sleigh: to(),
       wolf: to("scale(1.02,.97)", "scale(.98,1.03)"),
       bell: to("rotate(24deg)", "rotate(-20deg)", "rotate(14deg)", "rotate(-9deg)", "rotate(4deg)"),
     };
-    body.animate(moves[kind], { duration: kind === "bird" || kind === "bell" ? 1500 : 900, easing: "ease-in-out" });
+    body.animate(moves[kind], { duration: kind === "bell" ? 1500 : 900, easing: "ease-in-out" });
   }
 
   /** A wolf throws its head back, the rest of the pack joins in, and the moon opens its eyes. */
@@ -318,16 +328,16 @@ export class World {
     this.herdAt = performance.now();
     const left = Math.random() < 0.5, kind = this.herds++ % 2, picks = HERDS[kind];
     picks.forEach(([color, antlers], i) => {
-      const d = this.creature("deer", deer(color, antlers, kind ? "flat" : "brushed"), "deer");
+      const d = this.creature("deer", deer(color, antlers), "deer");
       this.land.append(d);
-      const w = this.land.clientWidth, size = d.clientWidth, hops = 7, frames: Keyframe[] = [];
-      for (let k = 0; k <= hops * 2; k++) {
-        const x = (k / (hops * 2)) * (w + size * 2) - size, up = k % 2;
-        frames.push({ transform: `translate(${left ? x : w - x - size}px, ${up ? -size * 0.42 : 0}px) scaleX(${left ? 1 : -1}) rotate(${up ? 0 : k % 4 ? 9 : -9}deg)`, easing: up ? "ease-in" : "ease-out" });
+      const w = this.land.clientWidth, size = d.clientWidth, hops = 10, wait = i * 420, time = hops * GAIT * 1000, frames: Keyframe[] = [];
+      for (let k = 0; k <= hops * 10; k++) {
+        const x = (k / (hops * 10)) * (w + size * 2) - size, { lift, tilt } = bound((k % 10) / 10);
+        frames.push({ transform: `translate(${left ? x : w - x - size}px, ${-lift * size * 0.42}px) scaleX(${left ? 1 : -1}) rotate(${tilt}deg)` });
       }
-      d.style.setProperty("--gait", "1.03s");
-      for (let k = 1; k < hops; k++) setTimeout(() => { const b = d.getBoundingClientRect(); if (!d.isConnected) return; this.puff(b.left + b.width / 2, b.bottom, "snow", 8); sprinkle(left ? b.left : b.right, b.top + b.height * 0.55, 6, 46); }, i * 420 + (k / hops) * 7200);
-      d.animate(frames, { duration: 7200, delay: i * 420, fill: "both" }).onfinish = () => d.remove();
+      d.style.setProperty("--shift", inStep(-wait / 1000 / GAIT));
+      for (let k = 1; k < hops; k++) setTimeout(() => { const b = d.getBoundingClientRect(); if (!d.isConnected) return; this.puff(b.left + b.width / 2, b.bottom, "snow", 8); sprinkle(left ? b.left : b.right, b.top + b.height * 0.55, 6, 46); }, wait + (k / hops) * time);
+      d.animate(frames, { duration: time, delay: wait, fill: "both" }).onfinish = () => d.remove();
     });
   }
 }

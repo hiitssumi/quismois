@@ -12,7 +12,7 @@ export const TREE = {
   ],
   color: [
     { id: "moss", name: "Evergreen", hex: "#2f8a4c" },
-    { id: "blue", name: "Blue", hex: "#2f66d6" },
+    { id: "blue", name: "Midnight", hex: "#2f66d6" },
     { id: "teal", name: "Teal", hex: "#1a8f94" },
     { id: "magenta", name: "Magenta", hex: "#e0357f" },
     { id: "lilac", name: "Lilac", hex: "#b79be8" },
@@ -80,7 +80,7 @@ export const GIFT = {
     { id: "red", name: "Red", hex: "#c4202f" },
     { id: "pink", name: "Pink", hex: "#f7a6c0" },
     { id: "green", name: "Green", hex: "#2c7a55" },
-    { id: "blue", name: "Blue", hex: "#3f63c9" },
+    { id: "blue", name: "Midnight", hex: "#3f63c9" },
   ],
   topping: [
     { id: "bow", name: "Bow" },

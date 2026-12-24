@@ -57,7 +57,7 @@ export function toggleMusic() {
 /** Short effects, heard only while the music is on. */
 const EFFECTS = {
   gift: [84, 88, 91], open: [79, 84, 88, 91, 96], lights: [60, 67, 72, 76, 79, 84, 88, 91, 96],
-  shake: [96, 91, 98, 89, 100, 93, 101, 96], poke: [88, 95], bell: [72, 84, 79], tweet: [100, 103, 100, 105], meow: [76, 81, 79, 74], tree: [72, 79, 84], howl: [57, 64, 67, 69, 69, 68, 64],
+  shake: [96, 91, 98, 89, 100, 93, 101, 96], poke: [88, 95], bell: [72, 84, 79], meow: [76, 81, 79, 74], tree: [72, 79, 84], howl: [57, 64, 67, 69, 69, 68, 64],
 };
 export function chime(kind: keyof typeof EFFECTS) {
   if (!ctx) return;

@@ -71,6 +71,10 @@ export function paintSky(t: Theme, night: boolean) {
   return c;
 }
 
+/** The one yardstick for the whole scene: how long a metre is where something stands, taken from the cottages.
+    Anything placed on the snow is sized by this, so animals, trees and houses always agree. */
+export const metre = (y: number) => Math.max(8, (y - 335) * 0.155);
+
 export function paintLand(t: Theme, night: boolean) {
   const { w: W, h: H, ground: Y } = LAND, [c, g] = canvas(W, H), r = seeded(77), p = palette(t, night), { dry, block, dot } = brushes(g, r);
   const ridge = (y: number, a: number, f: number, o: number): XY[] => { const e: XY[] = [[-20, H], [-20, y]]; for (let x = 0; x <= W; x += 40) e.push([x, y + Math.sin(x * f + o) * a + Math.sin(x * f * 2.7 + o) * a * 0.3]); e.push([W + 20, H]); return e; };
@@ -170,9 +174,9 @@ export function paintLand(t: Theme, night: boolean) {
   }
   // Saplings, toadstools and holly berries round the clearing.
   for (const [x, y, h] of [[646, 722, 92], [1286, 704, 84], [90, 790, 250], [1424, 812, 190], [600, 884, 150], [1700, 850, 300], [330, 900, 250], [1940, 900, 330]]) { for (let i = 0; i < 12; i++) dry(x - h * 0.36 + r() * h * 0.2, y + r() * h * 0.08, h * (0.3 + r() * 0.35), 0.03, 6, p.deep, 0.32, 3); fir(x, y, h); for (let i = 0; i < 7; i++) dry(x - h * 0.3, y + 2 + r() * 7, h * 0.6, 0, 6, p.white, 0.7, -3); }
-  for (const [x, y, k] of [[706, 772, 1], [728, 780, 0.7], [1338, 770, 0.9], [1362, 778, 1.25], [1385, 772, 0.7], [560, 960, 1.6], [604, 972, 1.1]]) {
-    block([[x - 5 * k, y], [x - 4 * k, y - 20 * k], [x + 4 * k, y - 20 * k], [x + 6 * k, y]], "#f3ead8", [p.shade], 4, 4, 1.5);
-    block([[x - 17 * k, y - 17 * k], [x - 13 * k, y - 28 * k], [x, y - 35 * k], [x + 13 * k, y - 28 * k], [x + 17 * k, y - 17 * k], [x, y - 14 * k]], "#b8301f", ["#8e1f1a", "#d1503a"], 10, 4, 0.2);
+  for (const [x, y, k] of [[706, 772, 0.5], [719, 777, 0.36], [1344, 771, 0.42], [1360, 777, 0.58], [1375, 772, 0.36], [560, 960, 0.8], [584, 968, 0.56]]) {
+    block([[x - 5 * k, y], [x - 4 * k, y - 20 * k], [x + 4 * k, y - 20 * k], [x + 6 * k, y]], "#f3ead8", [p.shade], 4, 4 * k, 1.5);
+    block([[x - 17 * k, y - 17 * k], [x - 13 * k, y - 28 * k], [x, y - 35 * k], [x + 13 * k, y - 28 * k], [x + 17 * k, y - 17 * k], [x, y - 14 * k]], "#b8301f", ["#8e1f1a", "#d1503a"], 10, 4 * k, 0.2);
     for (const [dx, dy] of [[-8, -24], [1, -29], [8, -22], [-1, -20]]) dot(x + dx * k, y + dy * k, 2.1 * k, "#f8efdc");
     dry(x - 14 * k, y + 2, 28 * k, 0, 6 * k, p.white, 0.95, 2);
   }

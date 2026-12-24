@@ -343,16 +343,12 @@ export class Stage {
     if (jump) this.aim(1);
   }
 
+  /** Only the snow moves: the tree and the globe stay perfectly still. */
   shake() {
     this.stir = 3.4;
     // Everything lying on the ground goes up at once.
     const p = this.flakes.geometry.attributes.position.array as Float32Array;
     for (let i = CALM_FLAKES * 3; i < p.length; i += 3) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 2.5; p[i] = Math.cos(a) * r; p[i + 1] = 0.15 + Math.random() ** 2 * 1.6; p[i + 2] = Math.sin(a) * r; }
-    if (calm.matches) return;
-    const hop = (x: number, y: number, r: number) => ({ transform: `translate(${x}px, ${y}px) rotate(${r}deg)` });
-    this.canvas.animate([hop(0, 0, 0), hop(-26, -14, -3), hop(28, -6, 3.2), hop(-22, -10, -2.6), hop(18, 0, 2), hop(-10, -4, -1.2), hop(5, 0, 0.6), hop(0, 0, 0)], { duration: 950, easing: "ease-in-out" });
-    const g = this.tree?.group;
-    if (g) void this.tween(1.5, (t) => t, (k) => { g.rotation.z = Math.sin(k * 30) * 0.07 * (1 - k); });
   }
 
   // ---------- pieces ----------
