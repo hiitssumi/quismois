@@ -230,3 +230,80 @@ export function shadowWash() {
   for (let i = 0; i < 90; i++) { const d = 140 + r() * 60, a = r() * 6.3; g.globalAlpha = 0.05; g.lineWidth = 10 + r() * 18; g.beginPath(); g.arc(256, 256, d, a, a + 0.15 + r() * 0.3); g.stroke(); }
   return c;
 }
+
+/** A sleepy watercolour moon: stained washes inside an ink line, in a halo with a torn, bled edge. */
+export function paintMoon(awake: boolean) {
+  const S = 560, M = S / 2, R = 172, [c, g] = canvas(S, S), r = seeded(19), d = g.createImageData(S, S);
+  const grid = Array.from({ length: 4096 }, r), at = (x: number, y: number) => grid[((y & 63) << 6) | (x & 63)], ease = (t: number) => t * t * (3 - 2 * t);
+  const noise = (x: number, y: number) => { const i = Math.floor(x), j = Math.floor(y), u = ease(x - i), v = ease(y - j); return (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v; };
+  const fbm = (x: number, y: number) => noise(x, y) * 0.52 + noise(x * 2.1 + 9, y * 2.1) * 0.28 + noise(x * 4.7, y * 4.7 + 5) * 0.2;
+  const step = (a: number, b: number, v: number) => ease(Math.max(0, Math.min(1, (v - a) / (b - a))));
+  const mix = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = (x - M) / R, dy = (y - M) / R, dist = Math.hypot(dx, dy), i = (y * S + x) * 4, wash = fbm(x / 62, y / 62), speck = r() - 0.5;
+    let rgb: number[], a = 1;
+    if (dist < 1) {
+      rgb = mix([249, 242, 205], [226, 215, 132], step(0.1, 1, dx * 0.7 + dy * 0.3 + wash * 0.6));
+      rgb = mix(rgb, [132, 186, 180], step(0.2, 1, -dx * 0.55 + dy * 0.2 + dist * 0.45 + (wash - 0.5) * 1.1) * 0.85);
+      rgb = mix(rgb, [184, 160, 196], step(0.5, 1.2, dy * 0.8 + dist * 0.3 + (wash - 0.5)) * 0.5);
+      rgb = mix(rgb, [255, 254, 244], step(0.55, 0.05, Math.hypot(dx + 0.25, dy + 0.42) + (wash - 0.5) * 0.7));
+      // Ochre stains that dried with a darker rim.
+      const stain = fbm(x / 30 + 20, y / 30 + 3);
+      if (dist > 0.3) rgb = mix(rgb, [204, 170, 104], step(0.6, 0.63, stain) * 0.55 + Math.max(0, 1 - Math.abs(stain - 0.615) * 60) * 0.3);
+      rgb = mix(rgb, [150, 140, 110], step(0.9, 1, dist) * 0.35).map((v) => v + speck * 20);
+    } else {
+      const far = (dist - 1) * R, torn = 34 + (fbm(x / 46 + 40, y / 46) - 0.45) * 92, bloom = step(torn + 13, torn - 9, far);
+      rgb = mix([240, 226, 150], [255, 253, 240], bloom);
+      a = Math.max(bloom * (0.97 - far / 150), step(106, 4, far) * 0.55) * (0.85 + wash * 0.3) + speck * 0.12 * step(106, 60, far);
+    }
+    d.data.set([rgb[0], rgb[1], rgb[2], Math.max(0, Math.min(1, a)) * 255], i);
+  }
+  g.putImageData(d, 0, 0);
+
+  // Crater rays, scratched out with something sharp.
+  g.save();
+  g.beginPath(); g.arc(M, M, R - 3, 0, 7); g.clip();
+  g.strokeStyle = "#fffdf0";
+  for (const [x, y, n, l] of [[-82, 62, 11, 62], [112, -92, 9, 40]]) for (let i = 0; i < n; i++) { const t = (i / n) * 6.283 + r() * 0.3, q = l * (0.6 + r() * 0.7); g.globalAlpha = 0.75; g.lineWidth = 1.4 + r() * 2.4; g.beginPath(); g.moveTo(M + x + Math.cos(t) * 7, M + y + Math.sin(t) * 7); g.quadraticCurveTo(M + x + Math.cos(t + 0.16) * q * 0.6, M + y + Math.sin(t + 0.16) * q * 0.6, M + x + Math.cos(t) * q, M + y + Math.sin(t) * q); g.stroke(); }
+  g.restore();
+
+  // A pool of paint: pale in the middle, darker where it dried at the edge.
+  const pool = (x: number, y: number, rx: number, ry: number, color: string, alpha: number) => {
+    for (let k = 0; k < 7; k++) { g.globalAlpha = alpha / 5; g.fillStyle = color; g.beginPath(); for (let i = 0; i <= 22; i++) { const t = (i / 22) * 6.283, q = 0.9 + r() * 0.16; g.lineTo(x + Math.cos(t) * rx * q, y + Math.sin(t) * ry * q); } g.fill(); }
+    g.globalAlpha = alpha * 0.55; g.strokeStyle = color; g.lineWidth = 2; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, 6.283); g.stroke();
+  };
+  g.save();
+  g.translate(M + 4, M + 14);
+  g.rotate(-0.36);
+  pool(-86, 58, 25, 23, "#b9522f", 0.8); pool(92, 52, 26, 24, "#b9522f", 0.8);
+  for (const s of [-1, 1]) {
+    const x = s * 56;
+    pool(x, 2, 34, 25, "#8c5a9c", 0.5); pool(x + s * 3, 8, 23, 13, "#6d3f82", 0.45);
+    g.globalAlpha = 0.9; g.strokeStyle = "#3d3450"; g.lineWidth = 5;
+    g.beginPath(); g.moveTo(x - s * 38, -4); g.quadraticCurveTo(x - s * 22, -44, x + s * 34, -18); g.stroke();
+    if (awake) {
+      g.globalAlpha = 1; g.fillStyle = "#f6f0c8"; g.beginPath(); g.ellipse(x, 6, 21, 13, 0, 0, 7); g.fill();
+      g.fillStyle = "#b3a92e"; g.beginPath(); g.arc(x, 6, 11.5, 0, 7); g.fill();
+      g.fillStyle = "#221a33"; g.beginPath(); g.arc(x, 6, 6, 0, 7); g.fill();
+      g.fillStyle = "#fff"; g.beginPath(); g.arc(x + 4, 1, 3, 0, 7); g.fill();
+      g.lineWidth = 4; g.strokeStyle = "#2b213d"; g.beginPath(); g.ellipse(x, 6, 22, 14, 0, Math.PI, 0); g.stroke();
+    } else {
+      g.strokeStyle = "#2b213d"; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 23, 5); g.quadraticCurveTo(x, 23, x + 23, 5); g.stroke();
+      g.lineWidth = 3.4; for (let i = 0; i < 6; i++) { const u = i / 5 - 0.5, lx = x + u * 40, ly = 14 - u * u * 30; g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + u * 11, ly + 11); g.stroke(); }
+    }
+  }
+  g.globalAlpha = 0.9; g.strokeStyle = "#3d3450"; g.lineWidth = 4;
+  g.beginPath(); g.moveTo(-19, -12); g.quadraticCurveTo(-14, 26, -9, 46); g.quadraticCurveTo(1, 54, 10, 45); g.stroke();
+  pool(1, 40, 11, 8, "#c98a9a", 0.45);
+  g.globalAlpha = 0.95; g.fillStyle = "#4a2340";
+  g.beginPath(); g.moveTo(-18, 76); g.quadraticCurveTo(-7, 66, 0, 72); g.quadraticCurveTo(8, 66, 18, 76); g.quadraticCurveTo(0, awake ? 98 : 88, -18, 76); g.fill();
+  // Freckles over the brow and cheeks.
+  for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1; g.globalAlpha = 0.5 + r() * 0.3; g.fillStyle = "#b98a45"; g.beginPath(); g.ellipse(s * (44 + r() * 66), i % 3 ? -48 - r() * 42 : 34 + r() * 22, 1.5 + r() * 5, 1.4 + r() * 3.6, r() * 3, 0, 7); g.fill(); }
+  g.restore();
+
+  // The ink line, gone round twice and not quite meeting.
+  g.strokeStyle = "#2b2740";
+  for (const [w, off, a] of [[3.2, 0, 0.9], [1.4, 3, 0.6]]) { g.globalAlpha = a; g.lineWidth = w; g.beginPath(); for (let i = 0; i <= 90; i++) { const t = 0.5 + off + (i / 90) * 6.2, q = R + Math.sin(t * 5 + off) * 1.6 + Math.sin(t * 13) * 0.9; g.lineTo(M + Math.cos(t) * q, M + Math.sin(t) * q); } g.stroke(); }
+  g.globalAlpha = 1;
+  return c;
+}

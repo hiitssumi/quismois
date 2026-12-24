@@ -1,7 +1,7 @@
 // Everything around the globe: the painting, the creatures you can poke, and the weather.
-import { bird, burst, cat, deer, fawn, moon } from "./art.ts";
+import { bird, burst, cat, deer, fawn } from "./art.ts";
 import { bells, cross, dove, fox, parsley, sleigh, thread } from "./cast.ts";
-import { filmStatic, LAND, paintLand, paintSky, weave } from "./painting.ts";
+import { filmStatic, LAND, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
 import { chime } from "./sound.ts";
 import type { Theme } from "./theme.ts";
 
@@ -110,7 +110,9 @@ export class World {
     hung.append(...bells.map((b) => this.creature("bell", b, "bell")));
     for (const [x, y, size] of [[640, 668, 140], [716, 680, 78]]) { const f: Fox = { el: this.creature("fox", fox, "fox"), x, y, size, timers: [] }; f.el.style.width = `${size / 20}%`; this.pack.push(f); this.stand(f, 1); }
     this.land.append(this.creature("fawn", fawn, "fawn"), ...this.pack.map((f) => f.el));
-    this.root.append(this.creature("moon", moon, "moon"), arc,
+    const moon = this.creature("moon", "", "moon");
+    moon.firstElementChild!.append(paintMoon(false), paintMoon(true));
+    this.root.append(moon, arc,
       this.creature("sleigh", `${sleigh}<svg class="reins" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C90 10 130 30 190 20S330 34 400 14" fill="none" stroke="#e9b949" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>${deer("#8a5a3a")}${deer("#a8764a")}`, "sleigh"),
       this.land, this.creature("bird", dove, "bird one"), this.creature("bird", bird("#b8202e", "#8f1622"), "bird two"), this.creature("bird", dove, "bird three"), this.creature("cat", cat, "cat"), hung);
     document.body.prepend(this.root);
@@ -282,10 +284,11 @@ export class World {
     sprinkle(x, y);
     chime(kind === "cat" ? "meow" : kind === "bird" ? "tweet" : kind === "bell" ? "bell" : "poke");
     if (kind === "deer" || kind === "fawn") this.herd();
+    if (kind === "moon") { c.classList.add("awake"); setTimeout(() => c.classList.remove("awake"), 2600); }
     if (calm.matches) return;
     const to = (...list: string[]): Keyframe[] => ["none", ...list, "none"].map((transform) => ({ transform }));
     const moves: Record<Creature, Keyframe[]> = {
-      moon: to("rotate(25deg) scale(1.15)", "rotate(-20deg) scale(1.1)"),
+      moon: to("rotate(10deg) scale(1.08)", "rotate(-7deg) scale(1.05)"),
       star: to("scale(1.9) rotate(45deg)", "scale(.6) rotate(90deg)", "scale(1.4)"),
       bird: [{ transform: "none" }, { transform: "translate(70px,-90px) rotate(-30deg)" }, { transform: "translate(150px,-20px) rotate(170deg)" }, { transform: "translate(60px,50px) rotate(300deg)" }, { transform: "rotate(360deg)" }],
       cat: [{ transform: "none" }, { transform: "translateY(-70px) rotate(-190deg)" }, { transform: "rotate(-360deg)" }],

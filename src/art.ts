@@ -97,10 +97,6 @@ export const cat = svg("0 0 170 120", `<g stroke="${INK}" stroke-width="3" strok
   <g fill="${INK}"><ellipse cx="128" cy="50" rx="1.800" ry="5"/><ellipse cx="145" cy="50" rx="1.800" ry="5"/></g>
   <path d="M133 59h6l-3 4z" fill="#d98a8a"/><path d="M118 60l-14-2M118 64l-12 4M152 60l13-3M152 64l12 4" stroke="#f8efdc" stroke-width="1.500"/>`);
 
-export const moon = svg("0 0 140 140", `<circle cx="70" cy="70" r="60" fill="#f8efdc" stroke="${INK}" stroke-width="3"/>
-  <g fill="#e6d6b4"><circle cx="98" cy="36" r="9"/><circle cx="112" cy="58" r="5"/><circle cx="34" cy="104" r="7"/></g>
-  <g fill="none" stroke="${INK}" stroke-width="3" stroke-linecap="round"><path class="eye" d="M36 62q10 9 20 0M80 62q10 9 20 0"/><path d="M69 62q-8 16 2 19M56 95q13 9 26 0"/></g>`);
-
 export const sleighWith = (rider: string) => svg("0 0 250 170", `<g stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">
   <path fill="#7a4a2a" d="M44 78C30 40 60 14 92 24C128 10 152 40 142 80Z"/><path fill="none" d="M74 26C80 34 92 34 98 25"/>
   <path fill="#2f8a4c" d="M118 44H158V82H118Z"/><path fill="#e9b949" d="M134 44H142V82H134ZM138 44C126 30 118 40 138 44C158 40 150 30 138 44Z"/><path fill="#c9d6e6" d="M40 52H70V82H40Z"/><path fill="#b8202e" d="M51 52H58V82H51Z"/>

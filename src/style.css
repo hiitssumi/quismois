@@ -40,7 +40,10 @@ button { cursor: pointer; }
 .critter svg { display: block; width: 100%; height: auto; overflow: visible; }
 .critter .wing { transform-box: fill-box; transform-origin: 90% 100%; animation: flap 0.5s steps(4) infinite alternate; }
 .critter .eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
-.moon { width: clamp(3.2rem, 6.4vw, 5.6rem); left: calc(var(--gx) + var(--gr) * 0.78); top: 11%; }
+.moon { --m: clamp(12rem, 19vw, 17rem); width: var(--m); left: min(calc(var(--gx) + var(--gr) * 0.98 - var(--m) / 2), calc(100vw - var(--m) * 0.86)); top: calc(10.5rem - var(--m) / 2); }
+.moon .body { position: relative; border-radius: 50%; overflow: hidden; }
+.moon canvas { display: block; width: 100%; } .moon canvas + canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 0.15s; }
+.moon.awake canvas + canvas { opacity: 1; }
 .sleigh { left: 0; top: 13%; width: clamp(16rem, 32vw, 30rem); animation: ride 70s linear -8s infinite; }
 .sleigh .body { display: flex; align-items: center; position: relative; }
 .sleigh svg { flex: 1; min-width: 0; overflow: visible; } .sleigh svg:first-child { flex: 1.35; } .sleigh svg:nth-of-type(n + 3) { margin-bottom: 6%; }
@@ -252,7 +255,7 @@ article .from { text-align: right; }
   .fawn { left: 55%; }
   .bells { left: 0.6rem; top: 3.6rem; } .bell { width: 2.1rem; } .bell:nth-child(3) { display: none; }
   .corner.bl, .corner.br { display: none; }
-  .moon { left: 80%; top: 9%; width: 3rem; }
+  .moon { --m: 8.5rem; left: calc(100% - 7.6rem); top: 2.9rem; }
   .groovy { padding-inline: 2.3rem; }
   .words.big { font-size: 1.05em; }
   .page .groovy { padding: 5.2rem 2.7rem; }
