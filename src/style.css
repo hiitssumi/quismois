@@ -134,12 +134,12 @@ main {
 }
 #focus { min-width: 0; margin: -1.5rem 0 1.2rem; }
 #panel, #how {
-  /* The scrolls stand clear of the card, with the forest showing between them. */
-  --edge: 2.9rem;
-  background: var(--weave) 0 0 / 256px, var(--paper); background-blend-mode: soft-light; background-clip: padding-box;
-  border: var(--edge) solid transparent; border-image: var(--frame) 200 / var(--edge) round;
+  /* A plain box of paper, with soft scrolls painted just inside its edge. */
+  --edge: 3.1rem; --tone: oklch(0.7 calc(var(--c) * 0.95) var(--h));
+  background: var(--weave) 0 0 / 256px, var(--paper); background-blend-mode: soft-light; background-origin: border-box;
+  border: var(--edge) solid transparent; border-image: var(--frame) 200 / var(--edge) round; box-shadow: 0 0 0 2.5px var(--tone);
 }
-#panel { pointer-events: auto; align-self: center; max-height: 100%; min-width: 0; padding: 1.6rem; display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--deep) transparent; }
+#panel { pointer-events: auto; align-self: center; max-height: 100%; min-width: 0; padding: 0.3rem 0.4rem; border-image-source: var(--frame-open); display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--deep) transparent; }
 .lede { font-size: 1.12rem; text-wrap: pretty; }
 .countdown { display: grid; }
 .countdown strong { font-size: 3rem; line-height: 1.1; color: var(--deep); font-variant-numeric: tabular-nums; }
@@ -156,7 +156,7 @@ main {
 form { display: grid; gap: 1.1rem; min-width: 0; }
 .row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .row .text { flex: none; }
-.stick { position: sticky; bottom: -1.6rem; margin: 0 -1.6rem -1.6rem; padding: 0.8rem 1.6rem 1.5rem; background: var(--paper); border-top: 3px solid var(--ink); z-index: 1; }
+.stick { position: sticky; bottom: -0.3rem; margin: 0 -0.4rem -0.3rem; padding: 0.8rem 0.4rem 0.5rem; background: var(--paper); border-top: 2px solid oklch(0.7 calc(var(--c) * 0.95) var(--h)); z-index: 1; }
 
 .field { display: grid; gap: 0.3rem; font-size: 1.3rem; }
 .field input { width: 100%; min-height: 3rem; padding: 0 1rem; border: 3px solid var(--ink); border-radius: 1.1rem 0.8rem 1.2rem 0.9rem; background: #fff; font: 1.1rem Kavivanar, sans-serif; -webkit-text-stroke: 0; }
@@ -312,14 +312,14 @@ article .from { text-align: right; }
 #letter span { position: absolute; left: 0; right: 0; bottom: 3%; text-align: center; font: italic 1.5rem/1 Fondamento, cursive; -webkit-text-stroke: 0.022em; color: var(--ink); }
 .tucked #panel { display: none; }
 .tucked main { grid-template-columns: minmax(0, 1fr); }
-.fold { --cell: 2.1rem; position: absolute; width: var(--cell); height: var(--cell); translate: calc(-100% - 0.15rem) 0.15rem; padding: 0; border: 0; background: none; pointer-events: auto; }
-.fold svg { display: block; width: 100%; overflow: visible; fill: oklch(0.36 var(--c) var(--h2)); transition: scale 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
-.fold circle { fill: oklch(0.92 calc(var(--c) * 0.5) var(--h2)); stroke: oklch(0.36 var(--c) var(--h2)); stroke-width: 4; } .fold path { stroke: none; } .fold:hover svg, .fold:focus-visible svg { scale: 1.15; }
+.fold { --cell: 1.7rem; position: absolute; width: var(--cell); height: var(--cell); translate: calc(-100% - 0.75rem) 0.75rem; padding: 0; border: 0; background: none; pointer-events: auto; }
+.fold svg { display: block; width: 100%; overflow: visible; fill: oklch(0.6 calc(var(--c) * 1.1) var(--h)); transition: scale 0.35s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.fold:hover svg, .fold:focus-visible svg { scale: 1.15; fill: var(--ink); }
 /* Easier to hit than it looks. */
 .fold::after { content: ""; position: absolute; inset: -0.6rem; }
 .tucked .fold, .opening .fold, .tucking .fold { display: none; }
 @media (max-width: 559px), (max-width: 800px) and (max-aspect-ratio: 1.2), (max-aspect-ratio: 1) {
-  .fold { --cell: 1.8rem; }
+  .fold { --cell: 1.35rem; translate: calc(-100% - 0.7rem) 0.4rem; background: var(--paper); box-shadow: 0 0 0 0.3rem var(--paper); border-radius: 50%; } .fold::after { inset: -0.75rem; }
   .tucked main { grid-template-rows: minmax(0, 1fr); } .tucked #focus { margin-bottom: 14rem; }
   #letter { left: calc(50% - 5.5rem); bottom: max(1.6rem, env(safe-area-inset-bottom)); width: 11rem; }
 }
@@ -362,7 +362,7 @@ nav button:active, .chips label:active span, .swatches label:active > :last-chil
   .countdown strong { font-size: 2.2rem; }
   header { padding-top: 0.5rem; } .wordmark { font-size: 1.5rem; } nav button { padding: 0 0.7rem; }
   .bells, #tip, .corner.bl, .corner.br { display: none; }
-  .moon { --m: 3.4rem; } .fold { --cell: 1.5rem; }
+  .moon { --m: 3.4rem; } .fold { --cell: 1.2rem; }
   #letter { width: 8rem; bottom: 1rem; }
 }
 @media (max-width: 345px) { header { padding-inline: 0.7rem; } .wordmark { font-size: 1.05rem; -webkit-text-stroke-width: 5px; } nav { gap: 0.15rem; } nav button { padding: 0 0.32rem; font-size: 0.82rem; } }

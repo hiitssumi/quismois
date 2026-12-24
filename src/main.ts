@@ -597,7 +597,7 @@ async function route() {
 addEventListener("popstate", () => void route());
 addEventListener("hashchange", () => void route());
 document.querySelector(".wordmark")!.addEventListener("click", go);
-$("help").addEventListener("click", () => $<HTMLDialogElement>("how").showModal());
+$("help").addEventListener("click", () => { const how = $<HTMLDialogElement>("how"); how.showModal(); how.scrollTop = 0; });
 $("snowfall").addEventListener("click", () => { stage?.shake(); world.gust(); snowfall(); tried("snowfall"); });
 for (const [id, toggle] of [["sound", toggleSound], ["music", toggleMusic]] as const) $(id).addEventListener("click", (e) => (e.currentTarget as HTMLElement).setAttribute("aria-pressed", String(toggle())));
 

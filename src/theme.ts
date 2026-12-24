@@ -33,5 +33,5 @@ export function frame(t: Theme) {
 
 export function applyTheme(color: TreeStyle["color"]) {
   const t = themeOf(color), root = document.documentElement.style;
-  for (const [k, v] of Object.entries({ "--h": t.h, "--h2": t.h2, "--c": t.c, "--accent": t.accent, "--frame": scrollwork(t) })) root.setProperty(k, String(v));
+  for (const [k, v] of Object.entries({ "--h": t.h, "--h2": t.h2, "--c": t.c, "--accent": t.accent, "--frame": scrollwork(t), "--frame-open": scrollwork(t, true) })) root.setProperty(k, String(v));
 }
