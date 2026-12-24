@@ -74,8 +74,9 @@ export class Stage {
 
   constructor(private canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.75 : 2));
     this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.autoUpdate = false;
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.42;
@@ -146,6 +147,7 @@ export class Stage {
     });
   }
 
+  private shaded = 9;
   private slow = { frames: 0, time: 0, level: 0, skip: 90 };
   /** Notices a device that can't keep up, and makes the picture lighter in two steps until it can. */
   private pace(ms: number) {
@@ -160,7 +162,6 @@ export class Stage {
     s.level++; s.skip = 30;
     document.body.classList.add("light");
     this.renderer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), s.level === 1 ? 1.5 : 1));
-    if (s.level === 2) this.renderer.shadowMap.autoUpdate = false;
     this.resize();
   }
 
@@ -213,6 +214,7 @@ export class Stage {
     haloMat.uniforms.uPx.value = (h * sharp) / (2 * Math.tan(THREE.MathUtils.degToRad(14)));
     const d = 9.75 / (2 * Math.tan(THREE.MathUtils.degToRad(14))), tilt = 0.26;
     camera.aspect = w / h;
+    camera.near = 1; camera.far = 80;
     camera.position.set(0, 1.85 + Math.sin(tilt) * d, Math.cos(tilt) * d);
     camera.lookAt(0, 1.85, 0);
     camera.setViewOffset(w, h, w / 2 - x, h / 2 - y, w, h);
@@ -614,6 +616,9 @@ export class Stage {
     const tilt = 0.26;
     this.camera.position.set(Math.sin(this.lean) * Math.cos(tilt) * this.view.d, 1.85 + Math.sin(tilt) * this.view.d, Math.cos(this.lean) * Math.cos(tilt) * this.view.d);
     this.camera.lookAt(0, 1.85, 0);
+    // The smaller the space, the further back the camera stands, so what it can see has to move with it.
+    this.camera.near = Math.max(1, this.view.d - 14);
+    this.camera.far = this.view.d + 40;
     this.camera.setViewOffset(w, h, -this.view.x, -this.view.y, w, h);
     this.camera.updateMatrixWorld();
     const foot = new THREE.Vector3(0, -0.75, -2.2).project(this.camera);
@@ -672,6 +677,8 @@ export class Stage {
       (points.material as THREE.PointsMaterial).opacity = Math.max(0, 1 - this.confetti.age / 2.4);
       if (this.confetti.age > 2.4) this.endConfetti();
     }
+    // The tree turns slowly, so its shadow can be drawn a few times a second instead of every frame.
+    if (++this.shaded >= (this.dragging ? 2 : this.slow.level > 1 ? 10 : 4)) { this.shaded = 0; this.renderer.shadowMap.needsUpdate = true; }
     this.renderer.render(this.scene, this.camera);
   }
 

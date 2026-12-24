@@ -233,7 +233,9 @@ function home() {
     candles = SAMPLE.length;
     stage?.setLight(candles, false, true);
   });
-  const redraw = () => stage?.setTree(plan.style, plan.name.trim() || "Your name");
+  // The button answers first, and the tree follows a moment later.
+  let due = 0;
+  const redraw = () => { clearTimeout(due); due = window.setTimeout(() => { if (mode === "home") stage?.setTree(plan.style, plan.name.trim() || "Your name"); }, 24); };
   const set = <K extends keyof TreeStyle>(k: K) => (id: TreeStyle[K]) => { plan.style[k] = id; if (k === "color") dress(plan.style.color); redraw(); };
   const mine = Object.keys(keys()).at(-1);
   const submit = h("button", { class: "main" }, "Plant my tree");
@@ -498,7 +500,7 @@ function letterPanel() {
       picker("Card", "stationery", LETTER.stationery, letter.stationery, (id) => { letter.stationery = id; restyle(sheet, letter); }, (o) => { const s = h("span", { class: "thumb" }); s.innerHTML = designOf(o.id as Letter["stationery"]).cover(); return s; }),
       picker("Lettering", "hand", LETTER.hand, letter.hand, (id) => { letter.hand = id; restyle(sheet, letter); }),
       h("div", { class: "actions stick" }, send,
-        h("button", { type: "button", class: "text", onclick: () => { wrapPanel(); settle(); } }, "Back to the box"))));
+        h("button", { type: "button", class: "text", onclick: () => { wrapPanel(); settle(); } }, "Back"))));
 }
 
 function sentPanel() {

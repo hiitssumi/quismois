@@ -60,7 +60,7 @@ export function leg(x: number, y: number, p: number, thigh: number, shin: number
   return [[x, y, w], [kx, ky, w * 0.5], [fx, fy, w * 0.3], [fx + Math.cos(low) * 5, fy + 2, w * 0.3]];
 }
 /** Eight drawings shown one after another, like a flick book. */
-export const gallop = (draw: (p: number) => string) => Array.from({ length: 8 }, (_, i) => `<g class="step" style="--s:${i}">${draw(i / 8)}</g>`).join("");
+export const gallop = (draw: (p: number) => string) => `<g class="flick">${Array.from({ length: 8 }, (_, i) => `<g class="step${i ? "" : " on"}">${draw(i / 8)}</g>`).join("")}</g>`;
 
 /** A long-necked paper deer from an old Christmas card. `flat` has an ink line printed slightly off; `sleigh` wears a harness. */
 export function stag(fill: string, antlers = true, style: "flat" | "sleigh" = "flat", horns = fill) {

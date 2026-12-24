@@ -1,6 +1,7 @@
 // Everything around the globe: the painting, the creatures you can poke, and the weather.
 import { burst, cat, deer, fawn } from "./art.ts";
 import { bells, cross, parsley, thread, wolf } from "./cast.ts";
+import { flick } from "./flick.ts";
 import { bound, Flight, GAIT, inStep } from "./flight.ts";
 import { filmStatic, LAND, metre, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
 import { chime, footfall, howl, jingle, ring } from "./sound.ts";
@@ -126,6 +127,7 @@ export class World {
     const css = document.documentElement.style;
     css.setProperty("--grain", grain());
     css.setProperty("--weave", weave());
+    css.setProperty("--veil", weave(true));
     css.setProperty("--static", filmStatic());
     document.body.append(el("weave"), el("static"));
 
@@ -135,7 +137,7 @@ export class World {
     addEventListener("pointermove", follow);
     addEventListener("pointerdown", follow);
     addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") { this.weather.pointer = { x: -999, y: -999 }; this.look.tx = this.look.ty = 0; } });
-    this.weather.onFrame = (dt) => { this.drift(dt); this.flight.tick(); };
+    this.weather.onFrame = (dt) => { this.drift(dt); this.flight.tick(); flick(); };
     this.flight.onLand = (i, pan, near) => jingle(i, pan, near);
     // The same sparkles that follow the mouse, left behind in the air. None over the panel.
     this.flight.onSpark = (x, y) => { if (x > 0 && x < innerWidth && !document.elementsFromPoint(x, y).some((e) => e.id === "panel" || e.closest("dialog, .leap"))) sparkle(x, y, 8 + Math.random() * 13, COLORS[Math.floor(Math.random() * 4)]); };

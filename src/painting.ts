@@ -180,11 +180,12 @@ export function paintLand(t: Theme, night: boolean) {
 }
 
 /** Linen: crossing threads of uneven thickness, plus the odd fleck. */
-export function weave() {
+export function weave(veil = false) {
   const s = 256, [c, g] = canvas(s, s), r = seeded(9), d = g.createImageData(s, s), warp = Array.from({ length: s / 4 }, r), weft = Array.from({ length: s / 4 }, r);
   for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) {
     const i = (y * s + x) * 4, cx = x >> 2, cy = y >> 2, over = (cx + cy) & 1, u = ((over ? y : x) % 4) / 3, round = Math.sin(u * Math.PI), v = 128 + (round - 0.55) * 64 + ((over ? weft[cy] : warp[cx]) - 0.5) * 48 + (r() - 0.5) * 34;
-    d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255;
+    // As a veil it is only light and shade, to lay over other things.
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = veil ? (v > 128 ? 255 : 0) : v; d.data[i + 3] = veil ? Math.abs(v - 128) * 0.2 : 255;
   }
   g.putImageData(d, 0, 0);
   return `url(${c.toDataURL()})`;

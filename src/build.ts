@@ -415,7 +415,7 @@ function candle(light: string, fire: string) {
   wax.position.y = h / 2;
   const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.05, 0.05, 14), flat("#ffd23f"));
   stick.add(wax, cup);
-  group.add(bake(stick));
+  group.userData.stick = stick;
   const tongue = new THREE.Mesh(new THREE.LatheGeometry([[0, 0], [0.04, 0.03], [0.045, 0.07], [0.02, 0.13], [0, 0.18]].map(([x, y]) => new THREE.Vector2(x, y)), 12), new THREE.MeshBasicMaterial({ color: fire }));
   flame.add(tongue);
   flame.position.y = h;
@@ -426,6 +426,30 @@ function candle(light: string, fire: string) {
   group.add(halo, flame);
   flame.visible = halo.visible = false;
   return { group, flame, halo };
+}
+
+/** Finds where a level line from outside first meets a shape. Triangles are sorted by height first, so only a few are ever tried. */
+function surface(geo: THREE.BufferGeometry) {
+  const p = geo.attributes.position, index = geo.index, count = (index?.count ?? p.count) / 3, SLABS = 64, low = BOTTOM - 1, tall = TOP + 1 - low;
+  const slabs: number[][] = Array.from({ length: SLABS }, () => []), slab = (y: number) => THREE.MathUtils.clamp(Math.floor(((y - low) / tall) * SLABS), 0, SLABS - 1);
+  const corner = (t: number, k: number) => (index ? index.getX(t * 3 + k) : t * 3 + k);
+  for (let t = 0; t < count; t++) {
+    const a = p.getY(corner(t, 0)), b = p.getY(corner(t, 1)), c = p.getY(corner(t, 2));
+    for (let s = slab(Math.min(a, b, c)); s <= slab(Math.max(a, b, c)); s++) slabs[s].push(t);
+  }
+  const ray = new THREE.Ray(), [a, b, c, hit] = Array.from({ length: 4 }, () => new THREE.Vector3());
+  return (out: THREE.Vector3, y: number) => {
+    let near = Infinity, found: THREE.Vector3 | undefined;
+    ray.origin.copy(out).multiplyScalar(3).setY(y);
+    ray.direction.copy(out).negate();
+    for (const t of slabs[slab(y)]) {
+      a.fromBufferAttribute(p, corner(t, 0)); b.fromBufferAttribute(p, corner(t, 1)); c.fromBufferAttribute(p, corner(t, 2));
+      if (!ray.intersectTriangle(a, b, c, true, hit)) continue;
+      const d = hit.distanceToSquared(ray.origin);
+      if (d < near) { near = d; found = hit.clone(); }
+    }
+    return found;
+  };
 }
 
 export function buildTree(style: TreeStyle): TreeBuild {
@@ -440,13 +464,10 @@ export function buildTree(style: TreeStyle): TreeBuild {
   group.add(leaves.group);
 
   // Drop lights and ornaments onto whatever shape the tree has.
-  leaves.hull.updateMatrixWorld(true);
-  const ray = new THREE.Raycaster();
+  const reach = surface(leaves.hull.geometry);
   const touch = (angle: number, y: number, lift: number) => {
     const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-    ray.set(out.clone().multiplyScalar(3).setY(y), out.clone().negate());
-    const hit = ray.intersectObject(leaves.hull)[0];
-    return (hit ? hit.point : new THREE.Vector3(0, y, 0)).addScaledVector(out, lift + (leaves.hull.userData.lift as number));
+    return (reach(out, y) ?? new THREE.Vector3(0, y, 0)).addScaledVector(out, lift + (leaves.hull.userData.lift as number));
   };
 
   const palette = LIGHTS[style.lights].map((c) => new THREE.Color(c));
@@ -471,13 +492,18 @@ export function buildTree(style: TreeStyle): TreeBuild {
   group.add(bake(trim));
 
   // One candle per gift. The order winds upward from the front.
+  const sticks = new THREE.Group();
   const candles = [[0.15, 0], [0.12, 1.05], [0.16, 2.1], [0.12, 3.14], [0.15, 4.2], [0.12, 5.2], [0.44, 0.5], [0.42, 2.05], [0.46, 3.65], [0.42, 5.2], [0.72, 1.2], [0.7, 4.3]].map(([t, a], i) => {
     const { glow, fire } = CANDLES[style.lights], c = candle(glow[i % glow.length], fire[i % fire.length]), angle = a + 1.1;
     const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     c.group.position.copy(out.multiplyScalar(WIDE * (1 - t) * 1.0 + 0.12)).setY(BOTTOM + 0.15 + t * (TOP - BOTTOM));
+    const stick = c.group.userData.stick as THREE.Group;
+    stick.position.copy(c.group.position);
+    sticks.add(stick);
     group.add(c.group);
     return c;
   });
+  group.add(bake(sticks)); // all twelve in one go
   const top = topper(style.topper), crown = bake(top.group);
   group.add(crown);
   return { group, bulbs, topperMat: top.mat, candles };

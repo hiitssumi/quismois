@@ -37,6 +37,7 @@ export class Flight {
 
   constructor() {
     this.svg.setAttribute("aria-hidden", "true");
+    this.svg.dataset.born = String(this.born);
     const row = (far: number) => this.deer.filter((_, i) => i % 2 === far);
     this.svg.append(...row(1), this.reins[1], this.sled, ...row(0), this.reins[0]);
   }
