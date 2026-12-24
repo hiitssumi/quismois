@@ -3,7 +3,7 @@ import { burst, cat, deer, fawn } from "./art.ts";
 import { bells, cross, parsley, thread, wolf } from "./cast.ts";
 import { bound, Flight, GAIT, inStep } from "./flight.ts";
 import { filmStatic, LAND, metre, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
-import { chime, footfall, howl, jingle } from "./sound.ts";
+import { chime, footfall, howl, jingle, ring } from "./sound.ts";
 import type { Theme } from "./theme.ts";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
@@ -292,8 +292,10 @@ export class World {
   poke(c: HTMLElement, x: number, y: number) {
     const kind = c.dataset.critter as Creature, body = c.querySelector<HTMLElement>(".body")!;
     sprinkle(x, y);
-    if (kind === "wolf") howl(((c.getBoundingClientRect().left + 40) / innerWidth) * 2 - 1);
-    else chime(kind === "cat" ? "meow" : kind === "bell" ? "bell" : "poke");
+    const pan = ((c.getBoundingClientRect().left + 40) / innerWidth) * 2 - 1;
+    if (kind === "wolf") howl(pan);
+    else if (kind === "bell") ring([...c.parentElement!.children].indexOf(c), pan);
+    else chime(kind === "cat" ? "meow" : "poke");
     if (kind === "deer" || kind === "fawn") this.herd();
     if (kind === "wolf") this.howl(c);
     if (kind === "sleigh") this.flight.cheer();

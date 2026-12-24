@@ -183,12 +183,28 @@ export function snowfall() {
 
 const EFFECTS = {
   gift: [84, 88, 91], open: [79, 84, 88, 91, 96], lights: [60, 67, 72, 76, 79, 84, 88, 91, 96],
-  poke: [88, 95], bell: [72, 84, 79], meow: [76, 81, 79, 74], tree: [72, 79, 84],
+  poke: [88, 95], meow: [76, 81, 79, 74], tree: [72, 79, 84],
 };
 export function chime(kind: keyof typeof EFFECTS) {
   if (!fx) return;
   const to = place(fx, 0, 1, 0.3);
   EFFECTS[kind].forEach((n, i) => celesta(to, n, ctx!.currentTime + i * 0.09, 0.14, 2.2));
+}
+
+/** A cast bell swinging: the clapper strikes at the end of each swing, softer every time, and the metal rings on.
+    The overtones are a real bell's, with the hum an octave below and the slightly sad third above. */
+export function ring(which: number, pan: number) {
+  if (!fx) return;
+  const to = place(fx, pan, 0.8, 0.5), f = [784, 1046.5, 1318.5][which % 3];
+  [[0.02, 1], [0.27, 0.6], [0.53, 0.36], [0.8, 0.18]].forEach(([late, hit]) => {
+    const at = ctx!.currentTime + late;
+    for (const [ratio, level, length] of [[0.5, 0.05, 3.4], [1, 0.1, 2.6], [1.19, 0.06, 2], [1.5, 0.03, 1.5], [2, 0.09, 1.7], [2.52, 0.03, 0.9], [3.01, 0.035, 0.7], [4.17, 0.022, 0.4], [5.43, 0.012, 0.22]]) {
+      tone(to, f * ratio, at, level * hit, length, "sine", 0.002);
+      // A hair out of tune with itself, which is what makes a bell shimmer.
+      if (ratio <= 2) tone(to, f * ratio * 1.0025, at, level * hit * 0.5, length, "sine", 0.002);
+    }
+    puff(to, at, "bandpass", 5200, 1.5, 0.05 * hit, 0.001, 0.03);
+  });
 }
 
 /** A long call that climbs, holds with a waver, and falls away. */
