@@ -11,7 +11,7 @@ import {
 import { paintPaper } from "./build.ts";
 import { leapCard, letterPage, restyle } from "./card.ts";
 import { designOf } from "./paper.ts";
-import { applyTheme } from "./theme.ts";
+import { applyTheme, themeOf } from "./theme.ts";
 import { chime, toggleMusic } from "./sound.ts";
 import type { Stage } from "./stage.ts";
 import { sprinkle, World } from "./world.ts";
@@ -76,6 +76,7 @@ function toast(text: string) {
 function show(...kids: Child[]) {
   panel.replaceChildren(...kids.filter((c): c is Node | string => Boolean(c)));
   panel.scrollTop = 0;
+  queueMicrotask(() => tried(""));
 }
 const settle = () => panel.querySelector<HTMLElement>("h1, h2")?.focus({ preventScroll: true });
 const heading = (tag: "h1" | "h2", text: string) => h(tag, { tabindex: "-1" }, text);
@@ -113,16 +114,19 @@ const any = <T extends readonly Option[]>(list: T) => list[Math.floor(Math.rando
 // ---------- the globe ----------
 
 const world = new World();
+const dress = (color: TreeStyle["color"]) => { applyTheme(color); world.paint(themeOf(color)); };
 let stage: Stage | undefined;
 let ready: Promise<void>;
 function loadStage() {
   ready = Promise.all([import("./stage.ts"), document.fonts.load("italic 60px Fondamento").catch(() => [])]).then(([{ Stage }]) => {
     stage = new Stage($<HTMLCanvasElement>("stage"));
     stage.onNight = (k) => world.setNight(k);
-    stage.onAlign = (x, y) => world.align(x, y);
-    stage.isScenery = (x, y) => Boolean(world.at(x, y));
-    stage.onMiss = (x, y) => { const c = world.at(x, y); if (c) world.poke(c, x, y); else sprinkle(x, y, 4, 30); };
-    stage.onTree = (x, y) => { stage!.jiggle(); sprinkle(x, y, 7, 70); chime("tree"); };
+    stage.onAlign = (x, y, middle, radius) => world.align(x, y, middle, radius);
+    stage.isScenery = (x, y) => world.hover(x, y);
+    stage.onMiss = (x, y) => { const c = world.at(x, y); if (c) { world.poke(c, x, y); tried("poke"); } else { world.touch(x, y); tried("snow"); } };
+    stage.onSpin = () => tried("spin");
+    setInterval(() => { stage!.look = world.lean; }, 50);
+    stage.onTree = (x, y) => { stage!.jiggle(); sprinkle(x, y, 14, 110); chime("tree"); tried("tree"); if (mode === "home") lightOne(); };
     stage.focus($("focus"), true);
     stage.onPick = (i) => { if (mode === "tree" && canOpen()) void openGift(i); };
     document.body.classList.add("ready");
@@ -130,11 +134,39 @@ function loadStage() {
   return ready;
 }
 
+// ---------- things to try ----------
+
+/** One small invitation at a time, under the globe. Doing it brings up the next. */
+const TIPS = [["tree", "Tap the tree to light a candle"], ["spin", "Drag the globe to spin it"], ["snow", "Tap the snow to call the foxes"], ["poke", "Tap Santa when he flies by"], ["shake", "Now give it a good shake"]];
+const tip = h("p", { id: "tip" });
+document.body.append(tip);
+const done = new Set<string>();
+function tried(id: string) {
+  done.add(id);
+  const next = TIPS.find(([k]) => !done.has(k));
+  tip.classList.toggle("on", Boolean(next) && (mode === "home" || mode === "tree"));
+  const text = next?.[0] === "tree" && mode === "tree" ? "Tap the tree to shake off some snow" : next?.[1];
+  if (text && tip.textContent !== text) { tip.textContent = text; tip.animate([{ scale: 0.7, opacity: 0 }, { scale: 1.06, opacity: 1 }, { scale: 1 }], 420); }
+}
+
 // ---------- home ----------
+
+let candles = 0, relight = 0;
+/** On the front page every tap lights a candle, so people see what a full circle does. */
+function lightOne() {
+  if (candles >= FULL_CIRCLE) return;
+  candles++;
+  stage?.setLight(candles, candles === FULL_CIRCLE);
+  if (candles < FULL_CIRCLE) return;
+  toast("A full circle! That's what twelve gifts do to your tree.");
+  chime("lights");
+  relight = window.setTimeout(() => { if (mode === "home") { candles = 3; stage?.setLight(candles, false); } }, 9000);
+}
+
 
 let mode: "home" | "tree" | "gift" | "letter" = "home";
 const plan: { name: string; style: TreeStyle } = {
-  name: "", style: { shape: "feather", color: "moss", lights: "candle", ornament: "baubles", topper: "star" },
+  name: "", style: { shape: "feather", color: "moss", lights: "candle", ornament: "keepsakes", topper: "star" },
 };
 
 const SAMPLE: GiftLook[] = [
@@ -149,22 +181,24 @@ const SAMPLE: GiftLook[] = [
 
 function home() {
   mode = "home";
-  applyTheme(plan.style.color);
+  dress(plan.style.color);
   document.title = "Quismois";
   void ready.then(() => {
     if (mode !== "home") return;
     stage?.setPreview(null);
     stage?.setTree(plan.style, plan.name || "Your name");
     stage?.setGifts(SAMPLE.map((look) => ({ look, opened: false })), false);
-    stage?.setLight(SAMPLE.length, false, true);
+    clearTimeout(relight);
+    candles = SAMPLE.length;
+    stage?.setLight(candles, false, true);
   });
   const redraw = () => stage?.setTree(plan.style, plan.name.trim() || "Your name");
-  const set = <K extends keyof TreeStyle>(k: K) => (id: TreeStyle[K]) => { plan.style[k] = id; if (k === "color") applyTheme(plan.style.color); redraw(); };
+  const set = <K extends keyof TreeStyle>(k: K) => (id: TreeStyle[K]) => { plan.style[k] = id; if (k === "color") dress(plan.style.color); redraw(); };
   const mine = Object.keys(keys()).at(-1);
   const submit = h("button", { class: "main" }, "Plant my tree");
 
   show(
-    heading("h1", "Plant a tree. See who leaves a gift."),
+    heading("h1", "Plant a tree. Gather gifts."),
     h("p", { class: "lede" }, "Friends wrap presents and hide letters inside. Nobody can open them until the 25th begins."),
     mine && h("p", {}, h("a", { href: `/t/${mine}`, onclick: go }, "Go to my tree")),
     h("form", {
@@ -249,7 +283,7 @@ async function openTree(at: string) {
     return;
   }
   document.title = `${possessive(tree.name)} tree`;
-  applyTheme(tree.style.color);
+  dress(tree.style.color);
   stage?.setPreview(null);
   stage?.setTree(tree.style, tree.name);
   stage?.setGifts(tree.gifts, false);
@@ -471,7 +505,7 @@ addEventListener("popstate", () => void route());
 addEventListener("hashchange", () => void route());
 document.querySelector(".wordmark")!.addEventListener("click", go);
 $("help").addEventListener("click", () => $<HTMLDialogElement>("how").showModal());
-$("shake").addEventListener("click", () => stage?.shake());
+$("shake").addEventListener("click", () => { stage?.shake(); world.gust(); chime("shake"); tried("shake"); });
 $("sound").addEventListener("click", (e) => (e.currentTarget as HTMLElement).setAttribute("aria-pressed", String(toggleMusic())));
 
 let wasOpen = false;

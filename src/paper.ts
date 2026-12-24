@@ -2,34 +2,19 @@
 // Drawn with the same trick throughout: tapered "bones" outlined together, then filled,
 // so a creature built from many limbs still reads as one brushed silhouette.
 import type { Letter } from "../shared/options.ts";
-import { cover as dungeonCover, crest, flourish, heart, inside as dungeonInside, svg } from "./art.ts";
+import { bone, cover as dungeonCover, crest, flourish, heart, inside as dungeonInside, svg } from "./art.ts";
 
 export type Card = Letter["stationery"];
 type P = [x: number, y: number, r: number];
 const n = (v: number) => v.toFixed(1);
 
 /** A smooth limb through points of varying thickness, round at both ends. */
-function bone(p: P[]) {
-  const s: P[] = [], at = (i: number) => p[Math.max(0, Math.min(p.length - 1, i))];
-  for (let i = 0; i < p.length - 1; i++) for (let k = 0; k < 8 || (i === p.length - 2 && k === 8); k++) {
-    const t = k / 8, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
-    s.push([0, 1, 2].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t ** 3)) as P);
-  }
-  const l: string[] = [], r: string[] = [];
-  s.forEach(([x, y, w], i) => {
-    const a = s[Math.max(0, i - 1)], b = s[Math.min(s.length - 1, i + 1)], len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (-(b[1] - a[1]) / len) * Math.max(0.4, w), ny = ((b[0] - a[0]) / len) * Math.max(0.4, w);
-    l.push(`${n(x + nx)} ${n(y + ny)}`); r.unshift(`${n(x - nx)} ${n(y - ny)}`);
-  });
-  const [e, f] = [Math.max(0.4, s.at(-1)![2]), Math.max(0.4, s[0][2])];
-  return `M${l.join("L")}A${n(e)} ${n(e)} 0 0 0 ${r[0]}L${r.join("L")}A${n(f)} ${n(f)} 0 0 0 ${l[0]}Z`;
-}
-
-const beast = (bones: P[][], fill: string, line: string, over = "", w = 5) => {
+export const beast = (bones: P[][], fill: string, line: string, over = "", w = 5) => {
   const d = bones.map((b) => `<path d="${bone(b)}"/>`).join("");
   return `<g stroke="${line}" stroke-width="${w}" stroke-linejoin="round" fill="${line}">${d}</g><g fill="${fill}">${d}</g>${over}`;
 };
 const patch = (p: P[], fill: string) => `<path d="${bone(p)}" fill="${fill}"/>`;
-const eye = (x: number, y: number, c: string, r = 2.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
+export const eye = (x: number, y: number, c: string, r = 2.4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}"/>`;
 const put = (x: number, y: number, k: number, art: string, turn = 0) => `<g transform="translate(${n(x)} ${n(y)}) rotate(${turn}) scale(${k})">${art}</g>`;
 const flip = (w: number, art: string) => `<g transform="translate(${w} 0) scale(-1 1)">${art}</g>`;
 const both = (w: number, art: string) => art + flip(w, art);

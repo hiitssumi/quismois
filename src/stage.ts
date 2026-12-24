@@ -2,7 +2,8 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 import { FULL_CIRCLE, type GiftLook, type PublicGift, type TreeStyle } from "../shared/options.ts";
-import { THEMES } from "./theme.ts";
+import { shadowWash } from "./painting.ts";
+import { themeOf } from "./theme.ts";
 import { bake, BULBS, buildGift, buildTree, drumTexture, flat, INK, type GiftBuild, type TreeBuild } from "./build.ts";
 
 const R = 3.6, CENTER = new THREE.Vector3(0, 2.3, 0);
@@ -23,6 +24,9 @@ const ease = {
 
 type Placed = GiftBuild & { opened: boolean; key: string };
 
+/** How many flakes drift about when nobody is shaking. */
+const CALM_FLAKES = 520;
+
 export class Stage {
   onPick: (index: number) => void = () => {};
   /** The tree itself was touched. */
@@ -31,7 +35,7 @@ export class Stage {
   onMiss: (x: number, y: number) => void = () => {};
   isScenery: (x: number, y: number) => boolean = () => false;
   onNight: (k: number) => void = () => {};
-  onAlign: (centre: number, ground: number) => void = () => {};
+  onAlign: (x: number, ground: number, middle: number, radius: number) => void = () => {};
 
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
@@ -123,7 +127,7 @@ export class Stage {
     this.halos.renderOrder = 4;
     this.world.add(this.bulbs, this.halos);
 
-    this.flakes = this.buildSnow(innerWidth < 700 ? 420 : 750);
+    this.flakes = this.buildSnow(innerWidth < 700 ? 1700 : 3200);
     this.scene.add(this.flakes);
 
     this.listen();
@@ -141,7 +145,7 @@ export class Stage {
 
   setTree(style: TreeStyle, name: string) {
     this.drum.map?.dispose();
-    this.drum.map = drumTexture((THEMES[style.color] ?? THEMES.moss).band);
+    this.drum.map = drumTexture((themeOf(style.color)).band);
     this.drum.needsUpdate = true;
     this.writePlaque(name);
     const old = this.tree;
@@ -339,8 +343,15 @@ export class Stage {
   }
 
   shake() {
-    this.stir = 2.4;
-    void this.tween(0.7, (t) => t, (k) => { this.world.position.x = Math.sin(k * 26) * 0.1 * (1 - k); });
+    this.stir = 3.4;
+    // Everything lying on the ground goes up at once.
+    const p = this.flakes.geometry.attributes.position.array as Float32Array;
+    for (let i = CALM_FLAKES * 3; i < p.length; i += 3) { const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * 2.5; p[i] = Math.cos(a) * r; p[i + 1] = 0.15 + Math.random() ** 2 * 1.6; p[i + 2] = Math.sin(a) * r; }
+    if (calm.matches) return;
+    const hop = (x: number, y: number, r: number) => ({ transform: `translate(${x}px, ${y}px) rotate(${r}deg)` });
+    this.canvas.animate([hop(0, 0, 0), hop(-26, -14, -3), hop(28, -6, 3.2), hop(-22, -10, -2.6), hop(18, 0, 2), hop(-10, -4, -1.2), hop(5, 0, 0.6), hop(0, 0, 0)], { duration: 950, easing: "ease-in-out" });
+    const g = this.tree?.group;
+    if (g) void this.tween(1.5, (t) => t, (k) => { g.rotation.z = Math.sin(k * 30) * 0.07 * (1 - k); });
   }
 
   // ---------- pieces ----------
@@ -363,11 +374,7 @@ export class Stage {
       new THREE.MeshBasicMaterial({ map, transparent: true }));
     plate.position.y = -0.7;
     stand.add(plate);
-    const shade = new THREE.Mesh(new THREE.CircleGeometry(5.2, 48), new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false,
-      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
-      fragmentShader: "varying vec2 vUv; void main(){ float d = length(vUv - .5) * 2.; gl_FragColor = vec4(.165, .059, .169, .6 * step(d, .72)); }",
-    }));
+    const shade = new THREE.Mesh(new THREE.CircleGeometry(5.4, 48), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(shadowWash()), transparent: true, depthWrite: false, toneMapped: false }));
     shade.rotation.x = -Math.PI / 2;
     shade.position.y = -1.43;
     stand.add(shade);
@@ -408,7 +415,7 @@ export class Stage {
           float band = 1. - smoothstep(.34, .37, facing);
           vec3 c = mix(vec3(.82, .93, 1.), vec3(1.), shine);
           float a = max(shine * .92, .05 + band * .16);
-          gl_FragColor = vec4(mix(c, vec3(.165, .059, .169), ink), max(a, ink));
+          gl_FragColor = vec4(mix(c, vec3(.09, .07, .17), ink), max(a, ink));
         }`,
     }));
     glass.position.copy(CENTER);
@@ -548,17 +555,22 @@ export class Stage {
     this.view.y += (r.top + r.height / 2 - h / 2 - this.view.y) * k;
     this.view.d += (d - this.view.d) * k;
     const tilt = 0.26;
-    this.camera.position.set(0, 1.85 + Math.sin(tilt) * this.view.d, Math.cos(tilt) * this.view.d);
+    this.camera.position.set(Math.sin(this.lean) * Math.cos(tilt) * this.view.d, 1.85 + Math.sin(tilt) * this.view.d, Math.cos(this.lean) * Math.cos(tilt) * this.view.d);
     this.camera.lookAt(0, 1.85, 0);
     this.camera.setViewOffset(w, h, -this.view.x, -this.view.y, w, h);
     this.camera.updateMatrixWorld();
     const foot = new THREE.Vector3(0, -0.75, -2.2).project(this.camera);
-    this.onAlign(w / 2 + this.view.x, ((1 - foot.y) / 2) * h);
+    const mid = CENTER.clone().project(this.camera);
+    this.onAlign(w / 2 + this.view.x, ((1 - foot.y) / 2) * h, ((1 - mid.y) / 2) * h, (R * h) / (spread * this.view.d));
   }
 
   private frame(dt: number) {
     this.clock += dt;
     for (const step of [...this.tweens]) if (step(dt)) this.tweens.delete(step);
+    if (!calm.matches) {
+      this.lean += (this.look * 0.3 - this.lean) * (1 - Math.exp(-dt * 3));
+      if (this.tree) { this.tree.group.rotation.x = Math.sin(this.clock * 0.9) * 0.012; this.tree.group.rotation.y = Math.sin(this.clock * 0.55) * 0.03; }
+    }
     this.aim(1 - Math.exp(-dt * 6));
 
     if (!this.dragging) {
@@ -577,9 +589,10 @@ export class Stage {
     this.moon.intensity = 2.1 - 0.35 * this.night;
     this.hemi.intensity = 1.5 - 0.3 * this.night;
     if (this.tree) this.tree.topperMat.emissiveIntensity = this.glow * 0.5;
+    const beat = Math.floor(this.clock * 9) / 9; // flames move like stop-motion
     this.tree?.candles.forEach((c, i) => {
       if (!c.flame.visible) return;
-      const f = calm.matches ? 0 : Math.sin(this.clock * 9 + i * 2) * 0.5 + Math.sin(this.clock * 13 + i) * 0.5;
+      const f = calm.matches ? 0 : Math.sin(beat * 9 + i * 2) * 0.5 + Math.sin(beat * 13 + i) * 0.5;
       c.flame.scale.set(1 - f * 0.08, 1 + f * 0.14, 1);
       c.halo.scale.setScalar((c.halo.userData.size as number) * (1 + f * 0.035));
       c.halo.material.rotation = Math.sin(this.clock * 0.6 + i) * 0.2;
@@ -603,8 +616,11 @@ export class Stage {
   }
 
   private snow(dt: number) {
+    const thick = Math.min(1, this.stir / 1.1), total = this.flakes.geometry.attributes.position.count;
+    this.flakes.geometry.setDrawRange(0, Math.round(CALM_FLAKES + (total - CALM_FLAKES) * thick));
+    (this.flakes.material as THREE.PointsMaterial).size = 0.11 + 0.07 * thick;
     const p = this.flakes.geometry.attributes.position.array as Float32Array;
-    this.stir = Math.max(0, this.stir - dt * 0.45);
+    this.stir = Math.max(0, this.stir - dt * 0.42);
     const s = this.stir, slow = calm.matches ? 0.25 : 1, max = (R * 0.96) ** 2;
     for (let i = 0, j = 0; i < p.length; i += 3, j++) {
       const phase = j * 1.7 + this.clock;
@@ -627,6 +643,10 @@ export class Stage {
   }
 
   private dragging = false;
+  private lean = 0;
+  /** Where the pointer is across the page, from -0.5 to 0.5. The camera leans that way. */
+  look = 0;
+  onSpin: () => void = () => {};
 
   private listen() {
     let x = 0, moved = 0, t = 0;
@@ -647,6 +667,7 @@ export class Stage {
         else if (this.tree && this.ray.intersectObject(this.tree.group, true).some((hit) => !(hit.object as THREE.Sprite).isSprite)) this.onTree(e.clientX, e.clientY);
         else this.onMiss(e.clientX, e.clientY);
       }
+      if (moved > 60) this.onSpin();
       this.dragging = false;
     };
     el.addEventListener("pointerup", end);

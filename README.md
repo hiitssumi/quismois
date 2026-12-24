@@ -2,14 +2,14 @@
 
 Plant a Christmas tree in a snow globe, send the link to your friends, and open the letters they leave when the 25th begins.
 
-![An evergreen with twelve lit candles in a snow globe on a toy drum, in a snowy village at night](public/share.jpg)
+![A watercolour evergreen with twelve lit candles in a snow globe, in a painted forest at night with Santa flying past](public/share.jpg)
 
 - **Your tree.** Pick a shape, colour, lights, ornaments and topper.
 - **Their gifts.** Friends choose a box, paper, ribbon and topping, then write a letter and choose its colours and lettering.
 - **The circle.** Every gift lights a candle. Twelve gifts light the whole tree. A tree holds up to 60.
 - **Midnight.** At 00:00 on 25 December, in the tree owner's time zone, every tree lights up and its owner can open the gifts.
 - **The card.** Each letter leaps out of its box as one of five illustrated cards. Tap it to open it.
-- **The world.** The sky, village and panels take their colours from the tree you choose. Poke the deer, the sleigh, the winged cat and the moon.
+- **The world.** The sky, village and panels take their colours from the tree you choose. Tap the snow to call the foxes, the sky for shooting stars, the cottages, Santa, the bells and the cat.
 
 Letters stay on the server until then. Nobody can read one early, the owner included.
 

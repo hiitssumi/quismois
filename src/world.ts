@@ -1,27 +1,12 @@
-// Everything around the globe: painted sky, scenery, and creatures you can poke.
-import { bird, burst, cat, corner, deer, fawn, GROUND, landscape, moon, sleigh, star } from "./art.ts";
+// Everything around the globe: the painting, the creatures you can poke, and the weather.
+import { bird, burst, cat, deer, fawn, moon } from "./art.ts";
+import { bells, cross, dove, fox, parsley, sleigh, thread } from "./cast.ts";
+import { filmStatic, LAND, paintLand, paintSky, weave } from "./painting.ts";
 import { chime } from "./sound.ts";
+import type { Theme } from "./theme.ts";
 
 const calm = matchMedia("(prefers-reduced-motion: reduce)");
 const el = (cls: string, html = "") => { const d = document.createElement("div"); d.className = cls; d.innerHTML = html; return d; };
-
-/** Dry-brush streaks in light and dark, laid over a sky whose colours come from the theme. */
-function streaks() {
-  const c = document.createElement("canvas"), g = c.getContext("2d")!;
-  c.width = 1100; c.height = 700;
-  g.lineCap = "round";
-  for (let i = 0; i < 1300; i++) {
-    const y = Math.random() * c.height, x = Math.random() * c.width - 100, w = 60 + Math.random() * 280;
-    g.strokeStyle = Math.random() < 0.55 ? "#fff" : "#0a1030";
-    g.globalAlpha = 0.015 + Math.random() * 0.05;
-    g.lineWidth = 1 + Math.random() ** 3 * 22;
-    g.beginPath();
-    g.moveTo(x, y);
-    g.quadraticCurveTo(x + w / 2, y + Math.random() * 18 - 9, x + w, y + Math.random() * 14 - 7);
-    g.stroke();
-  }
-  return c;
-}
 
 function grain() {
   const c = document.createElement("canvas"), g = c.getContext("2d")!;
@@ -46,52 +31,204 @@ export function sprinkle(x: number, y: number, count = 9, spread = 60) {
   for (let i = 0; i < count; i++) sparkle(x + (Math.random() - 0.5) * spread, y + (Math.random() - 0.5) * spread, 16 + Math.random() * 24, COLORS[i % 4]);
 }
 
-type Creature = "deer" | "bird" | "cat" | "star" | "fawn" | "moon" | "sleigh";
+type Creature = "deer" | "bird" | "cat" | "star" | "fawn" | "moon" | "sleigh" | "fox" | "bell";
 const HERD = [["#8a5a3a", true], ["#c99a5e", false], ["#f6efe0", true], ["#a8462f", true], ["#6a4636", true]] as const;
+
+/** Snow falling in front of the picture. A gust fills the whole screen for a few seconds. */
+class Weather {
+  readonly canvas = document.createElement("canvas");
+  private g = this.canvas.getContext("2d")!;
+  private flakes = Array.from({ length: innerWidth < 700 ? 420 : 900 }, () => ({ x: Math.random(), y: Math.random(), near: 0.25 + Math.random() ** 2 * 0.75, sway: Math.random() * 6.3 }));
+  private wind = 0;
+  private side = 1;
+  private last = performance.now();
+  pointer = { x: -999, y: -999 };
+  onFrame: (dt: number) => void = () => {};
+
+  constructor() {
+    this.canvas.className = "weather";
+    const fit = () => { this.canvas.width = innerWidth; this.canvas.height = innerHeight; };
+    addEventListener("resize", fit);
+    fit();
+    if (!calm.matches) requestAnimationFrame((t) => this.frame(t));
+  }
+
+  gust() { this.wind = 1; this.side *= -1; }
+
+  private frame(t: number) {
+    const dt = Math.min(0.1, (t - this.last) / 1000), { width: w, height: h } = this.canvas, g = this.g;
+    this.last = t;
+    this.wind = Math.max(0, this.wind - dt * 0.17);
+    const force = this.wind ** 1.4, count = Math.round(110 + (this.flakes.length - 110) * Math.min(1, this.wind * 1.6));
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = "#fffdf6";
+    for (let i = 0; i < count; i++) {
+      const f = this.flakes[i];
+      f.sway += dt * (1.2 + force * 3);
+      f.x += ((Math.sin(f.sway) * 14 + this.side * force * 950 * f.near) * dt) / w;
+      f.y += ((26 + 60 * f.near + force * (170 + Math.sin(f.sway * 1.7) * 260)) * dt) / h;
+      // Flakes swirl out of the way of a finger or mouse.
+      const dx = f.x * w - this.pointer.x, dy = f.y * h - this.pointer.y, away = Math.hypot(dx, dy) || 1;
+      if (away < 130) { const push = ((130 - away) / 130) * 420 * dt; f.x += ((dx / away) * push - (dy / away) * push * 0.6) / w; f.y += ((dy / away) * push + (dx / away) * push * 0.6) / h; }
+      if (f.y > 1.02) { f.y = -0.02; f.x = Math.random(); }
+      f.x = (f.x + 1.04) % 1.04;
+      g.globalAlpha = 0.5 + f.near * 0.45;
+      const r = 0.8 + f.near * (2.4 + force * 2.4);
+      g.beginPath();
+      g.ellipse(f.x * w, f.y * h, r * (1 + force * 0.9), r, this.side * 0.2, 0, 7);
+      g.fill();
+    }
+    this.onFrame(dt);
+    requestAnimationFrame((n) => this.frame(n));
+  }
+}
+
+/** A fox, and where it stands in the painting (in the painting's own units). */
+type Fox = { el: HTMLElement; x: number; y: number; size: number; move?: Animation; timers: number[] };
+const HOUSES = [[655, 505], [1318, 510], [915, 494]];
 
 export class World {
   private root = el("world");
-  private land = el("land", landscape());
+  private land = el("land");
+  private weather = new Weather();
   private herdAt = 0;
+  private painted?: Theme;
+  private pack: Fox[] = [];
+  private look = { x: 0, y: 0, tx: 0, ty: 0 };
+  private clock = 0;
+  private spot = { x: 0, y: 0, r: 0, ground: 0 };
+  private near?: HTMLElement | null;
 
   constructor() {
-    const day = el("sky"), night = el("sky night");
-    let dots = "";
-    for (let i = 0; i < 90; i++) dots += i % 6 ? `<circle cx="${Math.random() * 1400}" cy="${Math.random() * 620}" r="${1 + Math.random() * 2.6}" fill="#fff3d6"/>`
-      : `<path d="${burst(Math.random() * 1400, Math.random() * 520, 8 + Math.random() * 14)}" stroke="${i % 12 ? "#fff3d6" : "#ffd23f"}" stroke-width="2" stroke-linecap="round"/>`;
-    const stars = el("dots", `<svg viewBox="0 0 1400 800" preserveAspectRatio="xMidYMin slice">${dots}</svg>`);
-    const brush = el("sky brush");
-    brush.append(streaks());
-    this.root.append(day, night, brush, stars, this.creature("moon", moon, "moon"));
-    [[8, 20], [31, 11], [55, 17], [90, 25], [73, 9]].forEach(([x, y], i) => {
-      const s = this.creature("star", star, "starling");
-      s.style.cssText = `left:${x}%;top:${y}%;--i:${i}`;
-      this.root.append(s);
-    });
-    this.land.append(this.creature("fawn", fawn, "fawn"));
-    this.root.append(this.land,
-      this.creature("bird", bird("#b8202e", "#8f1622"), "bird one"), this.creature("bird", bird("#8a5a3a", "#c98a56"), "bird two"), this.creature("cat", cat, "cat"),
-      this.creature("sleigh", `${sleigh}<svg class="reins" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C90 10 130 30 190 20S330 34 400 14" fill="none" stroke="#e9b949" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>${deer("#8a5a3a")}${deer("#a8764a")}`, "sleigh"));
-    const snow = el("snowfall");
-    if (!calm.matches) for (let i = 0; i < 46; i++) {
-      const f = el("fall"), d = 9 + Math.random() * 12;
-      f.style.cssText = `left:${Math.random() * 100}%;width:${3 + Math.random() * 6}px;animation-duration:${d}s;animation-delay:${-Math.random() * d}s;--sway:${Math.random() * 120 - 60}px`;
-      snow.append(f);
+    const arc = el("arc");
+    for (let i = 0; i < 9; i++) {
+      const s = this.creature("star", cross, "cross"), a = Math.PI * (1 - (i + 0.5) / 9);
+      s.style.cssText = `left:${50 + Math.cos(a) * 43}%;top:${50 - Math.sin(a) * 43}%;--i:${i};--k:${i % 2 ? 0.62 : 1}`;
+      arc.append(s);
     }
-    this.root.append(snow);
+    const hung = el("bells");
+    hung.append(...bells.map((b) => this.creature("bell", b, "bell")));
+    for (const [x, y, size] of [[640, 668, 140], [716, 680, 78]]) { const f: Fox = { el: this.creature("fox", fox, "fox"), x, y, size, timers: [] }; f.el.style.width = `${size / 20}%`; this.pack.push(f); this.stand(f, 1); }
+    this.land.append(this.creature("fawn", fawn, "fawn"), ...this.pack.map((f) => f.el));
+    this.root.append(this.creature("moon", moon, "moon"), arc,
+      this.creature("sleigh", `${sleigh}<svg class="reins" viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path d="M0 34C90 10 130 30 190 20S330 34 400 14" fill="none" stroke="#e9b949" stroke-width="3" vector-effect="non-scaling-stroke"/></svg>${deer("#8a5a3a")}${deer("#a8764a")}`, "sleigh"),
+      this.land, this.creature("bird", dove, "bird one"), this.creature("bird", bird("#b8202e", "#8f1622"), "bird two"), this.creature("bird", dove, "bird three"), this.creature("cat", cat, "cat"), hung);
     document.body.prepend(this.root);
-    for (const c of ["tl", "tr", "bl", "br"]) document.body.append(el(`corner ${c}`, corner));
-    const g = el("grain");
-    document.documentElement.style.setProperty("--grain", grain());
-    document.body.append(g);
+    document.getElementById("stage")!.after(this.weather.canvas, el("corner tl", thread), el("corner tr", thread), el("corner bl", parsley), el("corner br", parsley));
+    const css = document.documentElement.style;
+    css.setProperty("--grain", grain());
+    css.setProperty("--weave", weave());
+    css.setProperty("--static", filmStatic());
+    document.body.append(el("weave"), el("static"));
 
     let last = 0;
     addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" && e.timeStamp - last > 70) { last = e.timeStamp; sparkle(e.clientX, e.clientY, 9 + Math.random() * 15, COLORS[Math.floor(Math.random() * 4)]); } });
-    addEventListener("pointermove", (e) => { this.root.style.setProperty("--px", String(e.clientX / innerWidth - 0.5)); });
+    const follow = (e: PointerEvent) => { this.weather.pointer = { x: e.clientX, y: e.clientY }; this.look.tx = e.clientX / innerWidth - 0.5; this.look.ty = e.clientY / innerHeight - 0.5; };
+    addEventListener("pointermove", follow);
+    addEventListener("pointerdown", follow);
+    addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse") { this.weather.pointer = { x: -999, y: -999 }; this.look.tx = this.look.ty = 0; } });
+    this.weather.onFrame = (dt) => this.drift(dt);
     if (!calm.matches) {
-      setTimeout(() => this.herd(), 2500);
-      setInterval(() => { if (!document.hidden) this.herd(); }, 16_000);
+      const often = (first: number, every: number, what: () => void) => { setTimeout(what, first); setInterval(() => { if (!document.hidden) what(); }, every); };
+      often(2500, 14_000, () => this.herd());
+      often(4500, 9_000, () => this.shoot(innerWidth * (0.3 + Math.random() * 0.6), innerHeight * (0.05 + Math.random() * 0.16)));
+      often(7000, 8_500, () => this.wander());
     }
+  }
+
+  /** How far the view has shifted sideways, for the globe to lean with. */
+  get lean() { return this.look.x; }
+
+  /** Near things slide further than far things as the pointer moves, and the view never quite sits still. */
+  private drift(dt: number) {
+    const l = this.look, k = 1 - Math.exp(-dt * 3);
+    this.clock += dt;
+    l.x += (l.tx + Math.sin(this.clock * 0.23) * 0.14 - l.x) * k;
+    l.y += (l.ty + Math.sin(this.clock * 0.31) * 0.1 - l.y) * k;
+    const shift = (e: Element, d: number) => { (e as HTMLElement).style.translate = `${(-l.x * d).toFixed(1)}px ${(-l.y * d * 0.5).toFixed(1)}px`; };
+    this.root.querySelectorAll(".sky > canvas").forEach((e) => shift(e, 14));
+    this.root.querySelectorAll(".moon").forEach((e) => shift(e, 34));
+    this.root.querySelectorAll(".land").forEach((e) => shift(e, 26));
+    document.querySelectorAll(".corner").forEach((e) => shift(e, 60));
+  }
+
+  private stand(f: Fox, face: number) {
+    f.el.style.left = `${((f.x - f.size / 2) / LAND.w) * 100}%`;
+    f.el.style.top = `${((f.y - f.size * 0.77) / LAND.h) * 100}%`;
+    f.el.style.transform = `scaleX(${face})`;
+  }
+
+  /** Sends a fox bounding to a place in the painting, leaving paw prints. */
+  private run(f: Fox, x: number, y: number, delay = 0) {
+    if (calm.matches) { this.stand(Object.assign(f, { x, y }), 1); return; }
+    const box = f.el.getBoundingClientRect(), land = this.land.getBoundingClientRect(), k = LAND.w / land.width;
+    f.timers.forEach(clearTimeout);
+    if (f.move) { f.x = (box.left + box.width / 2 - land.left) * k; f.y = (box.bottom - land.top) * k; f.move.cancel(); }
+    const dx = x - f.x, dy = y - f.y, far = Math.hypot(dx, dy), hops = Math.max(1, Math.round(far / (f.size * 0.95))), time = hops * (230 + f.size), face = dx < 0 ? -1 : 1, from = { x: f.x, y: f.y };
+    if (far < 12) return;
+    Object.assign(f, { x, y });
+    this.stand(f, face);
+    f.el.classList.add("running");
+    const frames: Keyframe[] = [];
+    for (let i = 0; i <= hops * 2; i++) { const u = 1 - i / (hops * 2), up = i % 2; frames.push({ transform: `translate(${(-dx * u) / k}px, ${(-dy * u - (up ? f.size * 0.3 : 0)) / k}px) scaleX(${face}) rotate(${up ? 0 : i % 4 ? 7 : -7}deg)`, easing: up ? "ease-in" : "ease-out" }); }
+    f.move = f.el.animate(frames, { duration: time, delay, fill: "backwards" });
+    f.move.onfinish = () => { f.el.classList.remove("running"); f.move = undefined; };
+    f.timers = Array.from({ length: hops }, (_, i) => window.setTimeout(() => {
+      const u = (i + 1) / hops, m = el("print");
+      m.style.cssText = `left:${((from.x + dx * u) / LAND.w) * 100}%;top:${((from.y + dy * u) / LAND.h) * 100}%;width:${f.size / 90}%`;
+      this.land.insertBefore(m, this.land.querySelector(".critter"));
+      m.animate([{ opacity: 0.6 }, { opacity: 0.6, offset: 0.7 }, { opacity: 0 }], { duration: 9000, fill: "forwards" }).onfinish = () => m.remove();
+    }, delay + (time * (i + 1)) / hops));
+  }
+
+  private wander() {
+    if (this.pack.some((f) => f.move)) return;
+    const land = this.land.getBoundingClientRect(), k = LAND.w / land.width, side = Math.random() < 0.5 ? -1 : 1;
+    const panel = document.getElementById("panel")!.getBoundingClientRect(), left = panel.right < innerWidth * 0.6 ? panel.right : 0;
+    const a = side < 0 ? left + 40 : this.spot.x + this.spot.r * 1.12, b = side < 0 ? this.spot.x - this.spot.r * 1.12 : innerWidth - 50;
+    const x = a < b ? a + Math.random() * (b - a) : (a + b) / 2, y = 668 + Math.random() * 90;
+    this.call((x - land.left) * k, y);
+  }
+
+  private call(x: number, y: number) { this.pack.forEach((f, i) => this.run(f, x + (i ? (Math.random() < 0.5 ? -100 : 100) : 0), y + i * 14, i * 220)); }
+
+  /** A shooting star. */
+  private shoot(x: number, y: number) {
+    const s = el("shooting"), way = x > innerWidth * 0.55 ? -1 : 1, far = 240 + Math.random() * 200;
+    s.style.cssText = `left:${x}px;top:${y}px`;
+    this.root.insertBefore(s, this.root.querySelector(".moon"));
+    const at = (u: number, k: number) => `translate(${way * far * u}px, ${far * 0.42 * u}px) rotate(${way > 0 ? 23 : 157}deg) scaleX(${k})`;
+    s.animate([{ transform: at(0, 0.1), opacity: 0 }, { transform: at(0.35, 1), opacity: 1 }, { transform: at(1, 0.3), opacity: 0 }], { duration: 1100, easing: "ease-out" }).onfinish = () => s.remove();
+  }
+
+  /** Something small drifting off: snow shaken from a tree, or a heart of chimney smoke. */
+  private puff(x: number, y: number, kind: "snow" | "heart", count: number) {
+    if (calm.matches) return;
+    for (let i = 0; i < count; i++) {
+      const p = el(`puff ${kind}`), size = kind === "heart" ? 14 + i * 3 : 5 + Math.random() * 9, dx = (Math.random() - 0.5) * 70, dy = kind === "heart" ? -70 - i * 22 : 40 + Math.random() * 70;
+      p.style.cssText = `left:${x + (kind === "snow" ? dx * 0.7 : 0)}px;top:${y}px;width:${size}px;height:${size}px`;
+      document.body.append(p);
+      p.animate([{ transform: "translate(-50%,-50%) scale(.2)", opacity: 0 }, { opacity: 1, offset: 0.2 }, { transform: `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px)) scale(1)`, opacity: 0 }], { duration: kind === "heart" ? 2200 : 1100, delay: kind === "heart" ? i * 260 : 0, easing: "ease-out", fill: "backwards" }).onfinish = () => p.remove();
+    }
+  }
+
+  /** A tap on the painting itself: the sky, the village or the snow each answer in their own way. */
+  touch(x: number, y: number) {
+    const land = this.land.getBoundingClientRect(), k = LAND.w / land.width, lx = (x - land.left) * k, ly = (y - land.top) * k;
+    sprinkle(x, y, 5, 34);
+    chime("poke");
+    if (ly > LAND.ground - 40) return this.call(lx, Math.max(ly, 664));
+    const house = HOUSES.find(([hx, hy]) => Math.abs(lx - hx) < 105 && ly > hy - 140 && ly < hy + 14);
+    if (house) return this.puff(land.left + (house[0] + 22) / k, land.top + (house[1] - 130) / k, "heart", 5);
+    if (ly > 230) return this.puff(x, y, "snow", 22);
+    if (!calm.matches) for (let i = 0; i < 3; i++) setTimeout(() => this.shoot(x + (Math.random() - 0.5) * 160 * i, y + (Math.random() - 0.5) * 80 * i), i * 180);
+  }
+
+  /** Whatever is under the pointer perks up. */
+  hover(x: number, y: number) {
+    const c = this.at(x, y);
+    if (c !== this.near) { this.near?.classList.remove("near"); c?.classList.add("near"); this.near = c; }
+    return Boolean(c);
   }
 
   private creature(kind: Creature, art: string, cls: string) {
@@ -100,13 +237,39 @@ export class World {
     return d;
   }
 
+  /** Repaints the scene in a new colour and fades it over the old one. */
+  paint(theme: Theme) {
+    if (theme === this.painted) return;
+    this.painted = theme;
+    const layer = (night: boolean) => {
+      const v = el(night ? "view night" : "view"), sky = el("sky"), land = el("land");
+      sky.append(paintSky(theme, night));
+      land.append(paintLand(theme, night));
+      v.append(sky, land);
+      return v;
+    };
+    const scene = el("scene"), old = [...this.root.querySelectorAll<HTMLElement>(".scene")];
+    scene.append(layer(false));
+    if (old.length) old.at(-1)!.after(scene); else this.root.prepend(scene);
+    // The night version follows a moment later, so changing colour never stalls.
+    setTimeout(() => {
+      if (this.painted !== theme) return void scene.remove();
+      scene.append(layer(true));
+      scene.classList.add("on");
+      setTimeout(() => old.forEach((o) => o.remove()), 800);
+    }, 30);
+  }
+
   setNight(k: number) { document.documentElement.style.setProperty("--night", k.toFixed(3)); }
 
-  /** Slides the scenery so the terrace is under the globe. */
-  align(centre: number, ground: number) {
-    const w = Math.max(innerWidth * 1.45, 1150);
-    this.land.style.width = `${w}px`;
-    this.land.style.transform = `translate(${centre - w / 2}px, ${ground - (GROUND / 2000) * w}px)`;
+  gust() { this.weather.gust(); }
+
+  /** Slides the scenery so the terrace is under the globe, and hangs the arc of stars inside it. */
+  align(centre: number, ground: number, middle: number, radius: number) {
+    const w = Math.max(innerWidth * 1.45, 1150), css = document.documentElement.style;
+    this.spot = { x: centre, y: middle, r: radius, ground };
+    const next = [w, centre - w / 2, ground - (LAND.ground / LAND.w) * w, centre, middle, radius].map((v) => `${v.toFixed(1)}px`);
+    ["--lw", "--lx", "--ly", "--gx", "--gy", "--gr"].forEach((k, i) => { if (css.getPropertyValue(k) !== next[i]) css.setProperty(k, next[i]); });
   }
 
   at(x: number, y: number) {
@@ -117,19 +280,23 @@ export class World {
   poke(c: HTMLElement, x: number, y: number) {
     const kind = c.dataset.critter as Creature, body = c.querySelector<HTMLElement>(".body")!;
     sprinkle(x, y);
-    chime(kind === "cat" ? "meow" : kind === "bird" ? "tweet" : "poke");
+    chime(kind === "cat" ? "meow" : kind === "bird" ? "tweet" : kind === "bell" ? "bell" : "poke");
     if (kind === "deer" || kind === "fawn") this.herd();
     if (calm.matches) return;
+    const to = (...list: string[]): Keyframe[] => ["none", ...list, "none"].map((transform) => ({ transform }));
     const moves: Record<Creature, Keyframe[]> = {
-      moon: [{ transform: "none" }, { transform: "rotate(25deg) scale(1.15)" }, { transform: "rotate(-20deg) scale(1.1)" }, { transform: "none" }],
-      star: [{ transform: "none" }, { transform: "translateY(-40px) rotate(200deg) scale(1.4)" }, { transform: "rotate(360deg)" }],
+      moon: to("rotate(25deg) scale(1.15)", "rotate(-20deg) scale(1.1)"),
+      star: to("scale(1.9) rotate(45deg)", "scale(.6) rotate(90deg)", "scale(1.4)"),
       bird: [{ transform: "none" }, { transform: "translate(70px,-90px) rotate(-30deg)" }, { transform: "translate(150px,-20px) rotate(170deg)" }, { transform: "translate(60px,50px) rotate(300deg)" }, { transform: "rotate(360deg)" }],
       cat: [{ transform: "none" }, { transform: "translateY(-70px) rotate(-190deg)" }, { transform: "rotate(-360deg)" }],
-      fawn: [{ transform: "none" }, { transform: "translateY(-60px) rotate(-8deg)" }, { transform: "none" }, { transform: "translateY(-30px) rotate(6deg)" }, { transform: "none" }],
-      deer: [{ transform: "none" }, { transform: "translateY(-90px) rotate(-14deg)" }, { transform: "none" }],
-      sleigh: [{ transform: "none" }, { transform: "translateY(-50px) rotate(-10deg)" }, { transform: "translateY(20px) rotate(8deg)" }, { transform: "none" }],
+      fawn: to("translateY(-40px) rotate(-8deg)", "none", "translateY(-22px) rotate(6deg)"),
+      deer: to("translateY(-90px) rotate(-14deg)"),
+      sleigh: to("translateY(-50px) rotate(-10deg)", "translateY(20px) rotate(8deg)"),
+      fox: to("rotate(-9deg) translateY(-4px)", "translateY(-46px) rotate(6deg)", "translateY(3px) scale(1.05,.92)"),
+      bell: to("rotate(24deg)", "rotate(-20deg)", "rotate(14deg)", "rotate(-9deg)", "rotate(4deg)"),
     };
-    body.animate(moves[kind], { duration: kind === "bird" ? 1500 : 900, easing: "ease-in-out" });
+    body.animate(moves[kind], { duration: kind === "bird" || kind === "bell" ? 1500 : 900, easing: "ease-in-out" });
+    c.querySelector(".held")?.animate([{ transform: "none" }, { transform: "rotate(360deg) scale(1.15)" }, { transform: "rotate(720deg)" }], { duration: 1300, easing: "ease-out" });
   }
 
   /** A few deer bound across the meadow. */
@@ -145,6 +312,8 @@ export class World {
         const x = (k / (hops * 2)) * (w + size * 2) - size, up = k % 2;
         frames.push({ transform: `translate(${left ? x : w - x - size}px, ${up ? -size * 0.42 : 0}px) scaleX(${left ? 1 : -1}) rotate(${up ? 0 : k % 4 ? 9 : -9}deg)`, easing: up ? "ease-in" : "ease-out" });
       }
+      d.style.setProperty("--gait", "1.03s");
+      for (let k = 1; k < hops; k++) setTimeout(() => { const b = d.getBoundingClientRect(); if (d.isConnected) this.puff(b.left + b.width / 2, b.bottom, "snow", 8); }, i * 420 + (k / hops) * 7200);
       d.animate(frames, { duration: 7200, delay: i * 420, fill: "both" }).onfinish = () => d.remove();
     });
   }

@@ -1,27 +1,15 @@
 @property --h { syntax: "<number>"; inherits: true; initial-value: 160; }
 @property --c { syntax: "<number>"; inherits: true; initial-value: 0.06; }
-@property --glow { syntax: "<color>"; inherits: true; initial-value: #f3cf8a; }
 :root {
-  /* --h, --c, --glow and --accent are set from the tree's colour in theme.ts */
+  /* --h, --h2, --c, --accent and --frame are set from the tree's colour in theme.ts */
   --accent: #b3202c; --night: 0; --ink: #1f1830; --gold: #e9b949; --berry: #b3202c;
   --snow: oklch(0.965 calc(var(--c) * 0.14) var(--h)); --paper: oklch(0.955 calc(var(--c) * 0.26) var(--h)); --tint: oklch(0.88 calc(var(--c) * 0.6) var(--h)); --deep: oklch(0.36 calc(var(--c) * 1.25) var(--h));
-  /* scenery: the same colours, moonlit as --night rises */
-  --drift: oklch(calc(0.965 - var(--night) * 0.17) calc(var(--c) * (0.14 + var(--night) * 0.5)) var(--h));
-  --hill1: oklch(calc(0.9 - var(--night) * 0.34) calc(var(--c) * (0.35 + var(--night) * 0.5)) var(--h));
-  --hill2: oklch(calc(0.8 - var(--night) * 0.4) calc(var(--c) * (0.6 + var(--night) * 0.4)) var(--h));
-  --cloud1: oklch(calc(0.86 - var(--night) * 0.46) calc(var(--c) * (0.4 + var(--night) * 0.5)) var(--h));
-  --cloud2: oklch(calc(0.74 - var(--night) * 0.42) calc(var(--c) * (0.7 + var(--night) * 0.2)) var(--h));
-  --pine1: oklch(calc(0.36 - var(--night) * 0.12) calc(var(--c) * (0.9 + var(--night) * 0)) var(--h));
-  --pine2: oklch(calc(0.45 - var(--night) * 0.15) calc(var(--c) * (0.9 + var(--night) * 0)) var(--h));
-  --ice: oklch(calc(0.72 - var(--night) * 0.24) calc(var(--c) * (0.9 + var(--night) * 0.2)) var(--h));
-  --iron: oklch(calc(0.42 - var(--night) * 0.13) calc(var(--c) * (0.7 + var(--night) * 0.1)) var(--h));
-  --stone1: oklch(calc(0.6 - var(--night) * 0.26) calc(var(--c) * (0.75 + var(--night) * 0.2)) var(--h));
-  --stone2: oklch(calc(0.71 - var(--night) * 0.29) calc(var(--c) * (0.6 + var(--night) * 0.3)) var(--h));
+  --fox: oklch(0.42 calc(var(--c) * 1.5) var(--h2)); --chalk: oklch(0.88 calc(var(--c) * 0.35) var(--h));
   --charm: italic 400 1em/1.1 Fondamento, "Almendra", cursive;
-  color: var(--ink); background: var(--pine2);
+  color: var(--ink); background: oklch(0.24 calc(var(--c) * 1.2) var(--h2));
   font: 1.0625rem/1.5 Kavivanar, "Trebuchet MS", sans-serif;
   -webkit-text-size-adjust: 100%;
-  transition: --h 0.7s, --c 0.7s, --glow 0.7s;
+  transition: --h 0.7s, --c 0.7s;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
@@ -39,53 +27,70 @@ button { cursor: pointer; }
 :focus-visible { outline: 3px dashed var(--accent); outline-offset: 4px; }
 
 /* ---------- the world ---------- */
-.world, .sky, .dots { position: fixed; inset: 0; overflow: hidden; }
+.world, .scene, .view, .sky { position: fixed; inset: 0; overflow: hidden; }
 .world { user-select: none; }
-.sky canvas, .dots svg { width: 100%; height: 100%; display: block; }
-.sky { background: linear-gradient(oklch(0.45 var(--c) var(--h)), oklch(0.62 calc(var(--c) * 0.9) var(--h)) 26%, oklch(0.8 calc(var(--c) * 0.5) var(--h)) 42%, var(--glow) 56%); }
-.sky.night { opacity: var(--night); background: linear-gradient(oklch(0.17 calc(var(--c) * 0.6) var(--h)), oklch(0.27 calc(var(--c) * 0.85) var(--h)) 28%, oklch(0.42 calc(var(--c) * 0.95) var(--h)) 46%, color-mix(in oklab, var(--glow) 55%, oklch(0.4 var(--c) var(--h))) 60%); }
-.sky.brush { background: none; }
-.dots { opacity: calc(0.55 + var(--night) * 0.45); }
-.land { position: absolute; left: 0; top: 0; will-change: transform; }
-.land > svg { display: block; width: 100%; height: auto; overflow: visible; }
-.clouds { transform: translateX(calc(var(--px, 0) * -40px)); transition: transform 0.5s ease-out; }
+.sky canvas { width: 100%; height: 100%; scale: 1.05; object-fit: cover; object-position: 50% 0; display: block; }
+.scene { opacity: 0; transition: opacity 0.7s; }
+.scene.on, .scene:first-child { opacity: 1; }
+.view.night { opacity: var(--night); }
+.land { position: absolute; left: 0; top: 0; width: var(--lw); aspect-ratio: 2000 / 1100; transform: translate(var(--lx), var(--ly)); }
+.land > canvas { display: block; width: 100%; height: auto; }
+.weather { position: fixed; inset: 0; z-index: 1; pointer-events: none; }
 .critter { position: absolute; }
 .critter svg { display: block; width: 100%; height: auto; overflow: visible; }
-.critter .wing { transform-box: fill-box; transform-origin: 90% 100%; animation: flap 0.5s ease-in-out infinite alternate; }
+.critter .wing { transform-box: fill-box; transform-origin: 90% 100%; animation: flap 0.5s steps(4) infinite alternate; }
 .critter .eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
-.moon { width: clamp(3.6rem, 7.5vw, 6.5rem); left: 46%; top: 5%; }
-.lampglow { opacity: calc(0.15 + var(--night) * 0.6); }
-.sleigh { left: 0; top: 13%; width: clamp(15rem, 27vw, 25rem); animation: ride 70s linear -8s infinite; }
+.moon { width: clamp(3.2rem, 6.4vw, 5.6rem); left: calc(var(--gx) + var(--gr) * 0.78); top: 11%; }
+.sleigh { left: 0; top: 13%; width: clamp(16rem, 32vw, 30rem); animation: ride 70s linear -8s infinite; }
 .sleigh .body { display: flex; align-items: center; position: relative; }
-.sleigh svg { flex: 1; min-width: 0; } .sleigh svg:nth-of-type(n + 3) { margin-bottom: 6%; }
+.sleigh svg { flex: 1; min-width: 0; overflow: visible; } .sleigh svg:first-child { flex: 1.35; } .sleigh svg:nth-of-type(n + 3) { margin-bottom: 6%; }
 .sleigh .reins { position: absolute; left: 28%; top: 38%; width: 58%; height: 22%; }
-.snowfall { position: absolute; inset: 0; pointer-events: none; }
-.fall { position: absolute; top: -2%; aspect-ratio: 1; border-radius: 50%; background: #fff; opacity: 0.85; animation: fall linear infinite; }
 @keyframes ride { 0% { transform: translate(-30vw, 6vh) rotate(-5deg); } 35% { transform: translate(105vw, -4vh) rotate(-3deg); } 100% { transform: translate(105vw, -4vh); } }
-@keyframes fall { to { transform: translate(var(--sway), 104vh); } }
-.starling { width: clamp(2.2rem, 4vw, 3.6rem); }
-.starling .body { animation: bob 4s ease-in-out calc(var(--i) * -0.8s) infinite; }
+.arc { position: absolute; left: var(--gx); top: var(--gy); width: calc(var(--gr) * 2); height: calc(var(--gr) * 2); translate: -50% -50%; }
+.cross { width: calc(17% * var(--k)); translate: -50% -50%; }
+.cross .body { animation: twinkle 3.6s steps(5) calc(var(--i) * -0.7s) infinite alternate; }
+.bells { position: absolute; top: 0; left: calc(var(--gx) - var(--gr) * 1.02); display: flex; gap: clamp(0.2rem, 0.8vw, 0.8rem); align-items: flex-start; }
+.bell { position: relative; width: clamp(2.6rem, 4.6vw, 4.4rem); }
+.bell .body { transform-origin: 50% 0; animation: sway 4.5s steps(9) infinite alternate; } .bell:nth-child(2) .body { animation-delay: -2s; } .bell:nth-child(3) .body { animation-delay: -3.4s; }
+.fox svg, .fawn svg, .bell svg { filter: url(#print); }
+.held { transform-box: fill-box; transform-origin: center; }
+@keyframes twinkle { from { opacity: 0.55; scale: 0.8; } to { opacity: 1; scale: 1.06; } }
+@keyframes sway { from { rotate: -4deg; } to { rotate: 4deg; } }
 .bird { width: clamp(3rem, 5vw, 4.5rem); left: 0; }
 .bird.one { top: 15%; animation: fly 34s linear infinite; }
-.bird.two { top: 27%; animation: fly 45s linear -20s infinite; }
+.bird.two { top: 27%; animation: fly 45s linear -20s infinite; width: clamp(2.4rem, 4vw, 3.6rem); }
+.bird.three { top: 21%; animation: fly 52s linear -37s infinite; width: clamp(2.2rem, 3.4vw, 3.2rem); }
 .cat { width: clamp(5rem, 9vw, 8rem); top: 30%; left: 0; animation: fly 58s linear -31s infinite reverse; }
 .cat svg { transform: scaleX(-1); }
 .deer { left: 0; top: 36.5%; width: 8.5%; }
-.deer .leg { transform-box: fill-box; animation: kick 0.52s ease-in-out infinite alternate; }
-.deer .leg.b { transform-origin: 100% 0; }
-.deer .leg.f { transform-origin: 0 0; animation-direction: alternate-reverse; }
-.fawn { left: 63%; top: 55%; width: 6%; }
-.corner { position: fixed; z-index: 1; width: clamp(6.5rem, 15vw, 13rem); pointer-events: none; opacity: 0.9; }
+.step { visibility: hidden; animation: step var(--gait, 0.68s) steps(1) infinite; animation-delay: calc(var(--gait, 0.68s) * (var(--s) / 8 - 1)); }
+@keyframes step { 0% { visibility: visible; } 12.5%, 100% { visibility: hidden; } }
+.sleigh svg:nth-of-type(n + 3) { animation: canter 0.68s steps(6) infinite alternate; } .sleigh svg:last-child { animation-delay: -0.3s; }
+@keyframes canter { from { transform: rotate(-4deg) translateY(4%); } to { transform: rotate(4deg) translateY(-6%); } }
+.run { display: none; } .running .run { display: inline; } .running .stand { display: none; }
+.print { position: absolute; aspect-ratio: 2; translate: -50% -50%; border-radius: 50%; background: oklch(0.42 calc(var(--c) * 1.2) var(--h2)); box-shadow: 0.9em -0.2em 0 -1px oklch(0.42 calc(var(--c) * 1.2) var(--h2)); }
+.near .body { scale: 1.12; } .critter .body { transition: scale 0.25s cubic-bezier(.3, 1.8, .5, 1); }
+.near.fox .body, .near.fawn .body { animation: perk 0.5s steps(5) infinite alternate; transform-origin: 50% 100%; }
+@keyframes perk { from { rotate: -3deg; } to { rotate: 3deg; } }
+.shooting { position: absolute; width: 9rem; height: 5px; transform-origin: 100% 50%; clip-path: polygon(0 50%, 96% 0, 100% 50%, 96% 100%); background: #fffbe8; }
+.puff { position: fixed; z-index: 3; pointer-events: none; border-radius: 50%; background: #fffdf6; }
+.puff.heart { border-radius: 0; background: #f6d9dc; clip-path: polygon(50% 95%, 8% 50%, 5% 25%, 22% 8%, 40% 12%, 50% 28%, 60% 12%, 78% 8%, 95% 25%, 92% 50%); }
+#tip { position: fixed; z-index: 2; left: var(--gx); top: calc(var(--gy) + var(--gr) * 1.4); translate: -50% 0; margin: 0; width: max-content; max-width: 92vw; padding: 0.35rem 1.1rem 0.45rem; background: var(--gold); border: 2.5px solid var(--ink); border-radius: 1.1rem 0.9rem 1.2rem 0.8rem; font-size: 1.1rem; pointer-events: none; visibility: hidden; }
+#tip.on { visibility: visible; animation: nod 2.4s ease-in-out infinite; }
+@keyframes nod { 50% { transform: translateY(-5px) rotate(-1deg); } }
+.fawn { left: 65%; top: 51%; width: 4.4%; }
+.corner { position: fixed; z-index: 1; width: clamp(8rem, 21vw, 18rem); pointer-events: none; opacity: 0.9; }
 .corner svg { display: block; }
 .tl { left: 0; top: 0; } .tr { right: 0; top: 0; transform: scaleX(-1); }
-.bl { left: 0; bottom: 0; transform: scaleY(-1); } .br { right: 0; bottom: 0; transform: scale(-1); }
-.grain { position: fixed; inset: 0; z-index: 9; pointer-events: none; mix-blend-mode: multiply; opacity: 0.22; background: var(--grain); }
+.bl { left: -2rem; bottom: -0.5rem; } .br { right: -2.5rem; bottom: -0.5rem; transform: scaleX(-1); }
+.weave, .static { position: fixed; z-index: 9; pointer-events: none; }
+.weave { inset: 0; background: var(--weave) 0 0 / 256px; mix-blend-mode: soft-light; opacity: 0.62; box-shadow: inset 0 0 9rem 1rem #0a0818; }
+.static { inset: -128px; background: var(--static); mix-blend-mode: overlay; opacity: 0.2; animation: flicker 0.9s steps(1) infinite; }
+@keyframes flicker { 0% { transform: translate(0, 0); } 12% { transform: translate(-61px, 40px); } 25% { transform: translate(48px, -90px); opacity: 0.25; } 37% { transform: translate(-100px, -33px); } 50% { transform: translate(77px, 66px); opacity: 0.17; } 62% { transform: translate(-22px, 101px); } 75% { transform: translate(110px, -12px); opacity: 0.23; } 87% { transform: translate(-84px, 88px); } }
 .sparkle { position: fixed; z-index: 2147483647; pointer-events: none; }
 @keyframes flap { from { transform: rotate(-6deg) scaleY(1); } to { transform: rotate(22deg) scaleY(0.45); } }
 @keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(0.08); } }
-@keyframes bob { 50% { transform: translateY(-9px) rotate(9deg); } }
 @keyframes fly { from { transform: translate(-12vw, 0); } 25% { transform: translate(20vw, -4vh); } 50% { transform: translate(50vw, 3vh); } 75% { transform: translate(80vw, -3vh); } to { transform: translate(112vw, 0); } }
-@keyframes kick { from { transform: rotate(-9deg); } to { transform: rotate(14deg); } }
 
 #stage { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: pan-y; cursor: grab; opacity: 0; transition: opacity 0.8s; }
 #stage:active { cursor: grabbing; }
@@ -107,10 +112,10 @@ main {
   position: fixed; inset: 0; z-index: 2; display: grid; pointer-events: none;
   grid-template-columns: minmax(22rem, 28rem) 1fr; gap: clamp(1rem, 3vw, 3rem); padding: 5.2rem clamp(1.4rem, 3.5vw, 3rem) 2rem;
 }
-#focus { min-width: 0; margin: -1.5rem 0 -0.5rem; }
+#focus { min-width: 0; margin: -1.5rem 0 1.2rem; }
 #panel, #how {
-  background: var(--paper); border-radius: 2.6rem 1.8rem 2.4rem 2rem;
-  box-shadow: 0 0 0 3px var(--ink), 0 0 0 9px var(--gold), 0 0 0 12px var(--ink);
+  background: var(--weave) 0 0 / 256px, var(--paper); background-blend-mode: soft-light;
+  border: 1.5rem solid var(--ink); border-image: var(--frame) 40 / 1.5rem round; box-shadow: 0 0 0 2px var(--ink);
 }
 #panel { pointer-events: auto; align-self: center; max-height: 100%; min-width: 0; padding: 1.6rem; display: flex; flex-direction: column; gap: 1rem; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--deep) transparent; }
 .lede { font-size: 1.12rem; text-wrap: pretty; }
@@ -221,7 +226,7 @@ article .from { text-align: right; }
 .eyes { animation: blink 4s infinite; transform-box: fill-box; transform-origin: center; }
 @media (min-width: 900px) and (min-aspect-ratio: 1) { .book.open { transform: translateX(50%); } }
 
-#how { border: 0; padding: 1.8rem; margin: auto; color: var(--ink); max-width: min(30rem, calc(100vw - 3rem)); }
+#how { padding: 1.8rem; margin: auto; color: var(--ink); max-width: min(30rem, calc(100vw - 3rem)); }
 #how::backdrop { background: #101428b0; }
 #how ol { margin: 1rem 0 1.4rem; padding-left: 1.4rem; display: grid; gap: 0.6rem; }
 #how .main { justify-self: start; }
@@ -235,8 +240,8 @@ article .from { text-align: right; }
 
 @media (max-width: 800px), (max-aspect-ratio: 1) {
   main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; gap: 1rem; padding: 4.2rem 0 0; }
-  #focus { grid-row: 1; margin: 0 0.5rem; }
-  #panel { grid-row: 2; align-self: end; justify-self: center; max-height: 54dvh; width: 100%; max-width: 40rem; padding: 1.3rem 1.25rem max(1.3rem, env(safe-area-inset-bottom)); gap: 0.8rem; border-radius: 2rem 1.6rem 0 0; }
+  #focus { grid-row: 1; margin: 0 0.5rem 2rem; }
+  #panel { grid-row: 2; align-self: end; justify-self: center; max-height: 54dvh; width: 100%; max-width: 40rem; padding: 1.3rem 1.25rem max(1.3rem, env(safe-area-inset-bottom)); gap: 0.8rem; border-width: 1.25rem 0 0; border-image-width: 1.25rem 0 0; }
   h1 { font-size: 2.1rem; } h2 { font-size: 1.8rem; }
   .lede { font-size: 1.02rem; line-height: 1.4; }
   .stick { bottom: calc(-1 * max(1.3rem, env(safe-area-inset-bottom))); margin: 0 -1.25rem calc(-1 * max(1.3rem, env(safe-area-inset-bottom))); padding: 0.7rem 1.25rem max(1.2rem, env(safe-area-inset-bottom)); }
@@ -244,11 +249,17 @@ article .from { text-align: right; }
   nav { gap: 0.3rem; } nav button { padding: 0 0.6rem; font-size: 1rem; }
   .stick { flex-wrap: nowrap; } .stick .main { font-size: 1.18rem; padding-inline: 1.1rem; white-space: nowrap; } .stick .text { white-space: nowrap; }
   .swatches .thumb { width: 3.1rem !important; height: 4.34rem !important; }
-  .fawn { left: 59.5%; }
+  .fawn { left: 55%; }
+  .bells { left: 0.6rem; top: 3.6rem; } .bell { width: 2.1rem; } .bell:nth-child(3) { display: none; }
   .corner.bl, .corner.br { display: none; }
-  .moon { left: 76%; top: 9%; }
+  .moon { left: 80%; top: 9%; width: 3rem; }
   .groovy { padding-inline: 2.3rem; }
   .words.big { font-size: 1.05em; }
   .page .groovy { padding: 5.2rem 2.7rem; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition-duration: 0.01ms !important; animation: none !important; } .bird.one { left: 12%; } .bird.two { left: 80%; } .cat { left: 60%; } }
+/* All seven tree colours on one row, and nothing peeking out under the button bar. */
+.swatches { gap: 0.4rem; }
+.swatches label:not(:has(.thumb)) > span { width: 2.35rem; height: 2.35rem; }
+.stick { box-shadow: 0 1rem 0 var(--paper); }
+#toast.on ~ #tip.on { visibility: hidden; }

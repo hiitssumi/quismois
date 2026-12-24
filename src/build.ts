@@ -1,6 +1,8 @@
 // Builds the tree and the gift boxes out of plain geometry.
 import * as THREE from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { MeshSurfaceSampler } from "three/examples/jsm/math/MeshSurfaceSampler.js";
+import { sprays } from "./painting.ts";
 import { GIFT, hexOf, TREE, type GiftLook, type TreeStyle } from "../shared/options.ts";
 
 export const BULBS = 132;
@@ -11,18 +13,36 @@ export const LIGHTS: Record<TreeStyle["lights"], string[]> = {
   ice: ["#7fd4ff", "#e6f6ff", "#6f9dff"],
 };
 
-export const INK = "#2a0f2b";
+export const INK = "#1b1630";
 const ramp = new THREE.DataTexture(new Uint8Array([120, 120, 185, 255]), 4, 1, THREE.RedFormat);
 ramp.minFilter = ramp.magFilter = THREE.NearestFilter;
 ramp.needsUpdate = true;
 
 /** Flat, printed-looking colour with three steps of shade. */
-export const flat = (color: string, extra: THREE.MeshToonMaterialParameters = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+export const flat = (color: string, extra: THREE.MeshToonMaterialParameters = {}) => {
+  const m = new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...extra });
+  m.onBeforeCompile = brushed;
+  return m;
+};
+/** Watercolour on every surface: pigment pools and dries with a darker rim, over a little paper grain. */
+function brushed(shader: { fragmentShader: string }) {
+  shader.fragmentShader = shader.fragmentShader.replace("#include <common>", `#include <common>
+    float bh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+    float bn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(bh(i), bh(i + vec2(1, 0)), f.x), mix(bh(i + vec2(0, 1)), bh(i + vec2(1, 1)), f.x), f.y); }`)
+    .replace("#include <dithering_fragment>", `#include <dithering_fragment>
+    vec2 bp = gl_FragCoord.xy / ${Math.min(devicePixelRatio, 2).toFixed(2)};
+    vec2 bq = vec2(bp.x * .94 + bp.y * .34, bp.y * .94 - bp.x * .34);
+    float pool = bn(bp * .021) * .6 + bn(bp * .055 + 7.) * .28 + bn(bp * .15) * .12;
+    float bristle = bn(bq * vec2(.03, .34));
+    float rim = 1. - smoothstep(0., .035, abs(pool - .52));
+    gl_FragColor.rgb *= .84 + pool * .3 + bristle * .08 - rim * .07;
+    gl_FragColor.rgb += (smoothstep(.62, .85, pool) * .1 + (bh(floor(bp * .8)) - .5) * .045);`);
+}
 
 const outlineMat = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   vertexShader: "attribute vec3 hull; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vec3 n = normalize(normalMatrix * hull); p.xyz += n * .0021 * -p.z * .72; gl_Position = projectionMatrix * p; }",
-  fragmentShader: "void main(){ gl_FragColor = vec4(.165, .059, .169, 1.); }",
+  fragmentShader: "void main(){ gl_FragColor = vec4(.09, .07, .17, 1.); }",
 });
 outlineMat.userData.shared = true;
 
@@ -133,10 +153,13 @@ function bowMesh(size: number, mat: THREE.Material) {
 
 const TOP = 5.0, BOTTOM = 0.55, WIDE = 1.32;
 
-function foliage(style: TreeStyle): THREE.Mesh {
+let sprayMap: THREE.CanvasTexture | undefined;
+
+/** An underpainting in the shape of the tree, with hundreds of painted needle sprays laid over it. */
+function foliage(style: TreeStyle) {
   const base = new THREE.Color(hexOf(TREE.color, style.color));
   const tip = base.clone().lerp(new THREE.Color("#ffffff"), style.color === "snow" ? 0.4 : 0.02);
-  const deep = base.clone().lerp(new THREE.Color(style.color === "snow" ? "#8fa6c8" : "#5a1050"), 0.5);
+  const deep = base.clone().lerp(new THREE.Color(style.color === "snow" ? "#8fa6c8" : "#0d1a30"), 0.5);
   const mat = flat("#ffffff", { vertexColors: true });
   let geo: THREE.BufferGeometry;
 
@@ -148,28 +171,9 @@ function foliage(style: TreeStyle): THREE.Mesh {
   };
 
   if (style.shape === "feather") {
-    // Hundreds of painted fronds, sweeping down and out with the tips flicked up.
-    const parts: THREE.BufferGeometry[] = [], up = new THREE.Vector3(0, 1, 0), count = 330;
-    for (let i = 0; i < count; i++) {
-      const t = 1 - Math.sqrt(1 - i / count), a = i * 2.39996, jitter = Math.sin(i * 91.7) * 0.5 + 0.5;
-      const len = (0.3 + 0.55 * (1 - t)) * (0.8 + jitter * 0.4), r = WIDE * (1 - t) * 0.62;
-      const g = new THREE.ConeGeometry(0.19 * (1.2 - t * 0.6), len, 8, 4);
-      g.scale(1, 1, 0.42);
-      g.translate(0, len * 0.42, 0);
-      const p = g.attributes.position;
-      for (let v = 0; v < p.count; v++) { const k = Math.max(0, p.getY(v) / len); p.setZ(v, p.getZ(v) + k * k * len * 0.32); }
-      g.computeVertexNormals();
-      paint(g, (v) => (p.getY(v) / len) * 0.6 + 0.35 + jitter * 0.3);
-      const dir = new THREE.Vector3(Math.cos(a), -0.42 + t * 0.7 + (jitter - 0.5) * 0.25, Math.sin(a)).normalize();
-      const side = new THREE.Vector3().crossVectors(up, dir).normalize();
-      g.applyMatrix4(new THREE.Matrix4().makeBasis(side, dir, new THREE.Vector3().crossVectors(side, dir)));
-      g.translate(Math.cos(a) * r, BOTTOM + 0.3 + t * (TOP - BOTTOM - 0.45), Math.sin(a) * r);
-      parts.push(g);
-    }
-    const core = new THREE.ConeGeometry(WIDE * 0.72, TOP - BOTTOM - 0.3, 20);
-    core.translate(0, (TOP + BOTTOM) / 2 + 0.05, 0);
-    parts.push(paint(core, () => 0));
-    geo = mergeGeometries(parts);
+    geo = new THREE.ConeGeometry(WIDE * 0.66, TOP - BOTTOM - 0.25, 20);
+    geo.translate(0, (TOP + BOTTOM) / 2 + 0.05, 0);
+    paint(geo, () => 0);
   } else if (style.shape === "tiered") {
     const parts: THREE.BufferGeometry[] = [];
     const tiers = 6;
@@ -230,7 +234,57 @@ function foliage(style: TreeStyle): THREE.Mesh {
     paint(core, () => 0);
     geo = mergeGeometries([geo, core]);
   }
-  return new THREE.Mesh(geo, mat);
+  const core = new THREE.Mesh(geo, mat);
+  core.castShadow = true;
+
+  sprayMap ??= Object.assign(new THREE.CanvasTexture(sprays()), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 });
+  const feather = style.shape === "feather", count = feather ? 620 : 900, cards: THREE.BufferGeometry[] = [], up = new THREE.Vector3(0, 1, 0);
+  const sampler = feather ? null : new MeshSurfaceSampler(core).build(), at = new THREE.Vector3(), normal = new THREE.Vector3();
+  const white = new THREE.Color("#f4f8ff"), cool = tip.clone().offsetHSL(0.05, 0.04, 0.02), warm = tip.clone().offsetHSL(-0.045, 0.02, 0.07), c = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    const j = Math.abs(Math.sin(i * 91.7)), k = Math.abs(Math.sin(i * 47.3 + 1));
+    let len: number, dir: THREE.Vector3;
+    if (feather) {
+      const t = 1 - Math.sqrt(1 - i / count), a = i * 2.39996, r = WIDE * (1 - t) * (0.42 + j * 0.3);
+      len = (0.32 + 0.62 * (1 - t)) * (0.8 + k * 0.45);
+      dir = new THREE.Vector3(Math.cos(a), -0.5 + t * 0.85 + (k - 0.5) * 0.35, Math.sin(a)).normalize();
+      at.set(Math.cos(a) * r, BOTTOM + 0.34 + t * (TOP - BOTTOM - 0.5), Math.sin(a) * r);
+      normal.set(Math.cos(a), 0.35, Math.sin(a));
+    } else {
+      sampler!.sample(at, normal);
+      const out = Math.hypot(at.x, at.z) || 1;
+      if (normal.y < -0.35 || (at.x * normal.x + at.z * normal.z) / out < -0.1) continue;
+      len = (0.24 + 0.2 * (1 - (at.y - BOTTOM) / (TOP - BOTTOM))) * (0.8 + k * 0.5);
+      dir = normal.clone().multiplyScalar(0.55).add(new THREE.Vector3(at.x / out * 0.7, -0.45, at.z / out * 0.7)).normalize();
+    }
+    const g = new THREE.PlaneGeometry(len * 0.86, len, 1, 3), p = g.attributes.position, uv = g.attributes.uv, tile = i % 4;
+    g.translate(0, len * 0.42, 0);
+    for (let v = 0; v < p.count; v++) {
+      const q = Math.max(0, p.getY(v) / len);
+      p.setZ(v, q * q * len * 0.34);
+      uv.setXY(v, (uv.getX(v) + (tile & 1)) / 2, (uv.getY(v) + (tile >> 1)) / 2);
+    }
+    // Wet-in-wet: every spray is mixed a little differently, and some carry snow.
+    const snowy = i % 9 === 0 && style.color !== "snow";
+    c.copy(j > 0.72 ? warm : j < 0.3 ? cool : tip).lerp(deep, k * 0.55);
+    if (snowy) c.lerp(white, 0.85);
+    const colors = new Float32Array(p.count * 3), normals = new Float32Array(p.count * 3), mixed = new THREE.Color();
+    normal.normalize();
+    for (let v = 0; v < p.count; v++) { mixed.copy(deep).lerp(c, 0.4 + 0.6 * Math.min(1, Math.max(0, p.getY(v) / len) * 1.3)).multiplyScalar(snowy ? 1.9 : 1.22).toArray(colors, v * 3); normal.toArray(normals, v * 3); }
+    g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const side = new THREE.Vector3().crossVectors(up, dir).normalize().applyAxisAngle(dir, (j - 0.5) * 1.5);
+    g.applyMatrix4(new THREE.Matrix4().makeBasis(side, dir, new THREE.Vector3().crossVectors(side, dir)));
+    g.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
+    g.translate(at.x, at.y, at.z);
+    cards.push(g);
+  }
+  const needles = new THREE.Mesh(mergeGeometries(cards), flat("#ffffff", { map: sprayMap, vertexColors: true, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide }));
+  // Lights and ornaments land on this, just outside the needles.
+  const hull = feather ? new THREE.Mesh(new THREE.ConeGeometry(WIDE * 1.06, TOP - BOTTOM + 0.05, 32).translate(0, (TOP + BOTTOM) / 2 + 0.05, 0), mat) : new THREE.Mesh(geo, mat);
+  hull.userData.lift = feather ? 0 : 0.1;
+  const group = new THREE.Group();
+  group.add(core, needles);
+  return { group, hull };
 }
 
 const BAUBLES = [["#b8202e", "#f3d27a"], ["#e9b949", "#b8202e"], ["#f6efe0", "#b8202e"], ["#1f6b45", "#e9b949"], ["#c9d6e6", "#5b7fb5"]];
@@ -245,9 +299,33 @@ function stripes(i: number) {
   return flat("#ffffff", { map });
 }
 
+const turned = (points: number[][], color: string) => new THREE.Mesh(new THREE.LatheGeometry(points.map(([x, y]) => new THREE.Vector2(x, y)), 16), flat(color, { side: THREE.DoubleSide }));
+
+/** Old blown-glass shapes from the attic: strawberry, toadstool, moon, fish, bell and a striped ball. */
+function keepsake(i: number): THREE.Object3D {
+  const g = new THREE.Group(), kind = i % 6;
+  if (kind === 0) g.add(turned([[0, -0.18], [0.07, -0.1], [0.12, 0], [0.11, 0.08], [0, 0.12]], "#c8321f"), turned([[0.13, 0.07], [0.05, 0.11], [0, 0.17]], "#2f8a4c"));
+  else if (kind === 1) g.add(turned([[0, 0.15], [0.08, 0.12], [0.15, 0.03], [0.13, 0], [0, 0.01]], "#c8321f"), turned([[0.045, 0.01], [0.04, -0.08], [0.065, -0.15], [0, -0.17]], "#f6ecd6"));
+  else if (kind === 2) {
+    const s = new THREE.Shape();
+    s.absarc(0, 0, 0.17, Math.PI * 0.32, Math.PI * 1.68, false);
+    s.absarc(0.09, 0, 0.14, Math.PI * 1.58, Math.PI * 0.42, true);
+    g.add(new THREE.Mesh(extrude(s, 0.04, 0.02), flat("#e9b949")));
+  } else if (kind === 3) {
+    const s = new THREE.Shape();
+    s.moveTo(-0.2, 0.09);
+    s.quadraticCurveTo(-0.14, 0, -0.2, -0.09); s.quadraticCurveTo(-0.1, -0.05, -0.07, -0.02);
+    s.quadraticCurveTo(0.06, -0.15, 0.2, 0); s.quadraticCurveTo(0.06, 0.15, -0.07, 0.02); s.quadraticCurveTo(-0.1, 0.05, -0.2, 0.09);
+    g.add(new THREE.Mesh(extrude(s, 0.04, 0.02), flat("#d99a35")));
+  } else if (kind === 4) g.add(turned([[0.15, -0.12], [0.1, -0.05], [0.08, 0.06], [0.05, 0.12], [0, 0.14]], "#e58aa8"), turned([[0, -0.17], [0.04, -0.14], [0, -0.1]], "#e9b949"));
+  else g.add(new THREE.Mesh(new THREE.SphereGeometry(0.14, 20, 16), stripes(i)));
+  return g;
+}
+
 function ornament(kind: TreeStyle["ornament"], i: number): THREE.Object3D {
   const palette = ["#b8202e", "#e9b949", "#f6efe0", "#c9d6e6", "#a81c2b"];
   const color = palette[i % palette.length];
+  if (kind === "keepsakes") return keepsake(i);
   if (kind === "baubles") {
     const g = new THREE.Group();
     g.add(new THREE.Mesh(new THREE.SphereGeometry(i % 4 === 1 ? 0.1 : 0.14, 20, 16), stripes(i)));
@@ -295,12 +373,6 @@ export type TreeBuild = {
   topperMat: THREE.MeshToonMaterial;
   candles: { group: THREE.Group; flame: THREE.Group; halo: THREE.Sprite }[];
 };
-
-function trunkAndLeaves(leaves: THREE.Mesh) {
-  const g = new THREE.Group();
-  g.add(leaves, outline(leaves.geometry));
-  return g;
-}
 
 let haloMap: THREE.CanvasTexture | undefined;
 /** The scribbled glow of a painted candle: an orange smudge, a yellow disc and ink rays. */
@@ -353,17 +425,16 @@ export function buildTree(style: TreeStyle): TreeBuild {
   base.add(trunk);
   group.add(bake(base));
 
-  group.add(trunkAndLeaves(leaves));
+  group.add(leaves.group);
 
   // Drop lights and ornaments onto whatever shape the tree has.
-  leaves.updateMatrixWorld(true);
-  (leaves.material as THREE.Material).side = THREE.DoubleSide;
+  leaves.hull.updateMatrixWorld(true);
   const ray = new THREE.Raycaster();
   const touch = (angle: number, y: number, lift: number) => {
     const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
     ray.set(out.clone().multiplyScalar(3).setY(y), out.clone().negate());
-    const hit = ray.intersectObject(leaves)[0];
-    return (hit ? hit.point : new THREE.Vector3(0, y, 0)).addScaledVector(out, lift);
+    const hit = ray.intersectObject(leaves.hull)[0];
+    return (hit ? hit.point : new THREE.Vector3(0, y, 0)).addScaledVector(out, lift + (leaves.hull.userData.lift as number));
   };
 
   const palette = LIGHTS[style.lights].map((c) => new THREE.Color(c));
@@ -380,6 +451,10 @@ export function buildTree(style: TreeStyle): TreeBuild {
     o.rotation.y = Math.PI / 2 - a;
     o.scale.setScalar(1.12 - t * 0.4);
     trim.add(o);
+  }
+  if (style.ornament === "keepsakes") {
+    const pearl = new THREE.SphereGeometry(0.036, 7, 5), white = flat("#f6ecd6");
+    for (let i = 0; i < BULBS - 1; i++) { const m = new THREE.Mesh(pearl, white); m.position.lerpVectors(bulbs[i].position, bulbs[i + 1].position, 0.5).multiply(new THREE.Vector3(1.03, 1, 1.03)).y -= 0.12; trim.add(m); }
   }
   group.add(bake(trim));
 

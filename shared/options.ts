@@ -26,6 +26,7 @@ export const TREE = {
     { id: "ice", name: "Ice" },
   ],
   ornament: [
+    { id: "keepsakes", name: "Keepsakes" },
     { id: "baubles", name: "Baubles" },
     { id: "canes", name: "Candy canes" },
     { id: "bows", name: "Bows" },
