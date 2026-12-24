@@ -1,6 +1,7 @@
 // The scenery, painted stroke by stroke with a dry brush onto real canvases.
 // Everything is seeded, so the same tree colour always gives the same painting.
 import type { Theme } from "./theme.ts";
+import { village } from "./village.ts";
 
 export const LAND = { w: 2000, h: 1100, ground: 640 };
 type G = CanvasRenderingContext2D;
@@ -16,7 +17,7 @@ function palette(t: Theme, night: boolean) {
     sky: [ok(n(0.3, 0.15), c * 1.1, h2), ok(n(0.38, 0.2), c * 1.35, between(h2, h, 0.3)), ok(n(0.48, 0.28), c * 1.45, between(h2, h, 0.6)), ok(n(0.6, 0.38), c * 1.3, h), ok(n(0.74, 0.5), c * 0.9, h)],
     white: ok(n(0.97, 0.9), c * 0.14, h), snow: ok(n(0.9, 0.78), c * 0.45, h), shade: ok(n(0.77, 0.55), c * 0.9, between(h, h2, 0.35)), deep: ok(n(0.6, 0.38), c * 1.2, between(h, h2, 0.6)),
     mist: ok(n(0.5, 0.3), c * 1.1, between(h, h2, 0.4)), pine: ok(n(0.36, 0.23), c * 0.95, h), dark: ok(n(0.23, 0.13), c * 0.6, h2),
-    light: ok(n(0.57, 0.42), c * 1.35, h), warm: ok(0.86, 0.1, 78), window: "#ffd977",
+    light: ok(n(0.57, 0.42), c * 1.35, h), warm: ok(0.86, 0.1, 78), 
   };
 }
 
@@ -109,34 +110,14 @@ export function paintLand(t: Theme, night: boolean) {
     };
     twig(x, base, -Math.PI / 2 + (r() - 0.5) * 0.1, h * 0.3, h * 0.045, 4);
   };
-  const glow = (x: number, y: number, size: number, alpha: number) => { const k = g.createRadialGradient(x, y, 0, x, y, size); k.addColorStop(0, `rgba(255,205,110,${alpha})`); k.addColorStop(1, "rgba(255,205,110,0)"); g.fillStyle = k; g.fillRect(x - size, y - size, size * 2, size * 2); };
-  /** Crooked little house under too much snow. */
-  const house = (x: number, y: number, k: number, wall: string, tower: boolean) => {
-    const q = (px: number, py: number): XY => [x + px * k, y + py * k];
-    if (night) glow(x, y - 20 * k, 190 * k, 0.4);
-    if (tower) { block([q(-74, 0), q(-72, -118), q(-34, -120), q(-34, 0)], wall, [p.dark, wall], 24, 5, Math.PI / 2, 0); block([q(-84, -112), q(-50, -206), q(-24, -114), q(-54, -122)], p.snow, [p.white, p.shade], 26, 6, 1.9); }
-    block([q(-46, 0), q(-48, -58), q(0, -112), q(50, -56), q(48, 0)], wall, [p.dark, wall, wall], 40, 5, Math.PI / 2, 0);
-    block([q(46, 0), q(48, -42), q(104, -40), q(102, 0)], wall, [p.dark, wall], 24, 5, Math.PI / 2, 0);
-    block([q(-68, -38), q(-40, -84), q(-2, -134), q(38, -96), q(70, -40), q(56, -34), q(0, -100), q(-52, -32)], p.white, [p.white, p.snow, p.shade], 44, 7, 0.9);
-    block([q(34, -46), q(46, -76), q(100, -74), q(118, -36), q(106, -30)], p.white, [p.white, p.snow, p.shade], 28, 7, 0.1);
-    for (const [wx, wy, ww, wh] of [[-26, -38, 18, 24], [6, -38, 18, 24], [-9, -78, 16, 20], [62, -28, 14, 16], [82, -28, 12, 16], ...(tower ? [[-60, -90, 12, 22]] : [])]) {
-      if (night) glow(...q(wx + ww / 2, wy + wh / 2), 30 * k, 0.55);
-      block([q(wx, wy), q(wx + ww, wy + 1), q(wx + ww - 1, wy + wh), q(wx + 1, wy + wh)], p.window, ["#fff0b8", "#f4b84e"], 6, 5, 0.3);
-      g.strokeStyle = p.dark; g.lineWidth = 2 * k; g.beginPath(); g.rect(...q(wx, wy), ww * k, wh * k); g.moveTo(...q(wx + ww / 2, wy)); g.lineTo(...q(wx + ww / 2, wy + wh)); g.moveTo(...q(wx, wy + wh / 2)); g.lineTo(...q(wx + ww, wy + wh / 2)); g.stroke();
-    }
-    if (!tower) { block([q(18, -94), q(18, -134), q(32, -134), q(32, -80)], p.dark, [wall], 6, 4, 1.5); }
-  };
-
   // Far woods, scumbled in and left soft.
   for (let i = 0; i < 620; i++) { const x = r() * W, top = 60 + 70 * Math.abs(Math.sin(x * 0.0061 + 1)) + 46 * Math.abs(Math.sin(x * 0.019)); dry(x, 440 - r() * 30, top * (0.5 + r() * 0.6), -Math.PI / 2 + (r() - 0.5) * 0.3, 10 + r() * 14, i % 4 ? p.mist : p.pine, 0.32, 5); }
   block(ridge(428, 16, 0.004, 1), p.shade, [p.deep, p.shade, p.snow], 260, 13, 0.02);
   for (let i = 0; i < 24; i++) fir(i * 86 + r() * 50, 446 + r() * 12, 84 + r() * 92, 0.85);
   block(ridge(474, 14, 0.0052, 3), p.snow, [p.shade, p.snow, p.white, p.deep], 420, 13, -0.03);
-  house(655, 505, 0.86, ok(0.42, 0.09, 30), true);
-  house(1318, 510, 0.94, ok(0.33, 0.05, 45), false);
-  house(915, 494, 0.56, ok(0.45, 0.08, 60), false);
-  for (const [x, y, h] of [[40, 560, 300], [230, 540, 230], [390, 566, 330], [560, 560, 236], [775, 520, 150], [1090, 514, 156], [1190, 528, 190], [1465, 560, 330], [1640, 552, 250], [1800, 566, 340], [1960, 556, 270]]) fir(x, y, h);
-  for (const [x, y, h] of [[500, 574, 290], [1402, 566, 230], [1560, 582, 330], [130, 580, 330], [1720, 584, 290]]) fan(x, y, h);
+  village(g, seeded(41), p, dry, night)();
+  for (const [x, y, h] of [[40, 560, 300], [230, 540, 230], [390, 566, 330], [560, 560, 236], [775, 520, 150], [1090, 514, 156], [1190, 528, 190], [1510, 560, 330], [1640, 552, 250], [1800, 566, 340], [1960, 556, 270]]) fir(x, y, h);
+  for (const [x, y, h] of [[500, 574, 290], [1850, 574, 250], [1560, 582, 330], [130, 580, 330], [1720, 584, 290]]) fan(x, y, h);
   block(ridge(556, 9, 0.006, 5), p.snow, [p.white, p.snow, p.shade, p.snow], 420, 14, 0.02);
 
   // A frozen pond that holds the light of the village.

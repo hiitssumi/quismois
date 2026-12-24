@@ -3,6 +3,7 @@ import { burst, cat, deer, fawn } from "./art.ts";
 import { bells, cross, parsley, thread, wolf } from "./cast.ts";
 import { flick } from "./flick.ts";
 import { bound, Flight, GAIT, inStep } from "./flight.ts";
+import { HOUSES } from "./village.ts";
 import { filmStatic, LAND, metre, paintLand, paintMoon, paintSky, weave } from "./painting.ts";
 import { chime, footfall, howl, jingle, ring } from "./sound.ts";
 import type { Theme } from "./theme.ts";
@@ -88,7 +89,6 @@ class Weather {
 
 /** A wolf, and where it stands in the painting (in the painting's own units). */
 type Wolf = { el: HTMLElement; x: number; y: number; length: number; move?: Animation; timers: number[] };
-const HOUSES = [[655, 505], [1318, 510], [915, 494]];
 
 export class World {
   private root = el("world");
@@ -231,8 +231,8 @@ export class World {
     sprinkle(x, y, 5, 34);
     chime("poke");
     if (ly > LAND.ground - 40) return this.call(lx, Math.max(ly, 664));
-    const house = HOUSES.find(([hx, hy]) => Math.abs(lx - hx) < 105 && ly > hy - 140 && ly < hy + 14);
-    if (house) return this.puff(land.left + (house[0] + 22) / k, land.top + (house[1] - 130) / k, "heart", 5);
+    const house = HOUSES.find((h) => Math.abs(lx - h.x) < 100 * h.k && ly > h.y - 215 * h.k && ly < h.y + 14);
+    if (house) return this.puff(land.left + (house.x + house.top[0] * house.k) / k, land.top + (house.y + house.top[1] * house.k) / k, "heart", 5);
     if (ly > 230) return this.puff(x, y, "snow", 22);
     if (!calm.matches) for (let i = 0; i < 3; i++) setTimeout(() => this.shoot(x + (Math.random() - 0.5) * 160 * i, y + (Math.random() - 0.5) * 80 * i), i * 180);
   }
