@@ -213,6 +213,11 @@ async function page(request: Request, env: Env, url: URL) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/assets/")) {
+      // A file from an older version. Say so, rather than answering with the front page.
+      const file = await env.ASSETS.fetch(request);
+      return file.headers.get("content-type")?.startsWith("text/html") ? new Response("Gone", { status: 404, headers: { "cache-control": "no-store" } }) : file;
+    }
     return url.pathname.startsWith("/api/") ? api(request, env, url.pathname) : page(request, env, url);
   },
 } satisfies ExportedHandler<Env>;

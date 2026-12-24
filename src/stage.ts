@@ -134,14 +134,34 @@ export class Stage {
     this.scene.add(this.flakes);
 
     this.listen();
-    new ResizeObserver(() => this.resize()).observe(canvas);
+    // Resizing wipes the canvas, so draw again at once or the globe blinks. Phones resize whenever the address bar slides.
+    new ResizeObserver(() => { this.resize(); this.frame(0); }).observe(canvas);
     this.resize();
     let last = performance.now();
     this.renderer.setAnimationLoop((t) => {
       const dt = Math.min((t - last) / 1000, 0.1);
+      this.pace(t - last);
       last = t;
       this.frame(dt);
     });
+  }
+
+  private slow = { frames: 0, time: 0, level: 0, skip: 90 };
+  /** Notices a device that can't keep up, and makes the picture lighter in two steps until it can. */
+  private pace(ms: number) {
+    const s = this.slow;
+    if (s.level > 1 || ms > 400) return;
+    if (s.skip > 0) return void s.skip--;
+    s.time += ms;
+    if (++s.frames < 45) return;
+    const average = s.time / s.frames;
+    s.frames = s.time = 0;
+    if (average < 27) return;
+    s.level++; s.skip = 30;
+    document.body.classList.add("light");
+    this.renderer.setPixelRatio(Math.min(this.renderer.getPixelRatio(), s.level === 1 ? 1.5 : 1));
+    if (s.level === 2) this.renderer.shadowMap.autoUpdate = false;
+    this.resize();
   }
 
   // ---------- public ----------
@@ -154,6 +174,7 @@ export class Stage {
     const old = this.tree;
     this.tree = buildTree(style);
     this.world.add(this.tree.group);
+    this.renderer.shadowMap.needsUpdate = true;
     if (old) {
       this.world.remove(old.group);
       dispose(old.group);
@@ -186,9 +207,10 @@ export class Stage {
     this.tree.candles.forEach((c) => { c.flame.visible = c.halo.visible = true; c.halo.scale.setScalar(0.44); });
     haloMat.uniforms.uOn.value = BULBS; haloMat.uniforms.uGlow.value = 1;
     this.warm.intensity = 5; this.tree.topperMat.emissiveIntensity = 0.5;
+    const sharp = innerWidth < 800 ? 1.5 : 2;
     renderer.setPixelRatio(1);
-    renderer.setSize(w * 2, h * 2, false);
-    haloMat.uniforms.uPx.value = (h * 2) / (2 * Math.tan(THREE.MathUtils.degToRad(14)));
+    renderer.setSize(w * sharp, h * sharp, false);
+    haloMat.uniforms.uPx.value = (h * sharp) / (2 * Math.tan(THREE.MathUtils.degToRad(14)));
     const d = 9.75 / (2 * Math.tan(THREE.MathUtils.degToRad(14))), tilt = 0.26;
     camera.aspect = w / h;
     camera.position.set(0, 1.85 + Math.sin(tilt) * d, Math.cos(tilt) * d);

@@ -151,8 +151,14 @@ const world = new World();
 const dress = (color: TreeStyle["color"]) => { applyTheme(color); world.paint(themeOf(color)); };
 let stage: Stage | undefined;
 let ready: Promise<void>;
+/** After an update, a page saved by the browser can ask for files that are gone. Loading it afresh, once, puts that right. */
+function fetchAgain(e: unknown): never {
+  if (!sessionStorage.getItem("quismois:again")) { sessionStorage.setItem("quismois:again", "1"); location.reload(); }
+  throw e;
+}
+
 function loadStage() {
-  ready = Promise.all([import("./stage.ts"), document.fonts.load("italic 60px Fondamento").catch(() => [])]).then(([{ Stage }]) => {
+  ready = Promise.all([import("./stage.ts").catch(fetchAgain), document.fonts.load("italic 60px Fondamento").catch(() => [])]).then(([{ Stage }]) => {
     stage = new Stage($<HTMLCanvasElement>("stage"));
     stage.onNight = (k) => world.setNight(k);
     stage.onAlign = (x, y, middle, radius) => world.align(x, y, middle, radius);
@@ -164,6 +170,7 @@ function loadStage() {
     stage.focus($("focus"), true);
     stage.onPick = (i) => { if (mode === "tree" && canOpen()) void openGift(i); };
     document.body.classList.add("ready");
+    sessionStorage.removeItem("quismois:again");
   }).catch(() => toast("This browser can't draw the 3D globe, but everything else still works."));
   return ready;
 }

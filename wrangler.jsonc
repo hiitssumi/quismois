@@ -7,7 +7,7 @@
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/t/*"]
+    "run_worker_first": ["/api/*", "/t/*", "/assets/*"]
   },
   // One small database per tree. Nothing to create by hand before deploying.
   "durable_objects": { "bindings": [{ "name": "TREES", "class_name": "Tree" }] },
