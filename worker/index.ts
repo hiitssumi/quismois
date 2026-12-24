@@ -1,0 +1,173 @@
+import { DurableObject } from "cloudflare:workers";
+import { christmasMidnight } from "../shared/midnight.ts";
+import {
+  choose, GIFT, LETTER, MAX_FROM, MAX_GIFTS, MAX_MESSAGE, MAX_NAME, TREE,
+  type GiftLook, type Letter, type TreeStyle, type TreeView,
+} from "../shared/options.ts";
+
+interface Env {
+  ASSETS: Fetcher;
+  TREES: DurableObjectNamespace<Tree>;
+  WRITE_LIMIT: { limit(o: { key: string }): Promise<{ success: boolean }> };
+  /** Local testing only: open new trees this many seconds after planting. */
+  UNLOCK_IN_SECONDS?: string;
+}
+
+type Meta = { name: string; style: TreeStyle; createdAt: number; unlockAt: number; keyHash: string };
+type Gift = { look: GiftLook; letter: Letter; opened: boolean };
+
+const giftKey = (i: number) => `gift:${String(i).padStart(3, "0")}`;
+
+/** One instance per tree, so gifts arriving at the same moment can't collide. */
+export class Tree extends DurableObject<Env> {
+  async plant(meta: Meta) {
+    if (await this.ctx.storage.get("meta")) return false;
+    await this.ctx.storage.put("meta", meta);
+    return true;
+  }
+
+  async view(keyHash: string | null): Promise<TreeView | null> {
+    const meta = await this.ctx.storage.get<Meta>("meta");
+    if (!meta) return null;
+    const gifts = await this.ctx.storage.list<Gift>({ prefix: "gift:" });
+    return {
+      name: meta.name, style: meta.style, createdAt: meta.createdAt, unlockAt: meta.unlockAt,
+      now: Date.now(), owner: keyHash === meta.keyHash,
+      gifts: [...gifts.values()].map(({ look, opened }) => ({ look, opened })),
+    };
+  }
+
+  async addGift(look: GiftLook, letter: Letter): Promise<number | "missing" | "full"> {
+    if (!(await this.ctx.storage.get("meta"))) return "missing";
+    const count = (await this.ctx.storage.list({ prefix: "gift:" })).size;
+    if (count >= MAX_GIFTS) return "full";
+    await this.ctx.storage.put(giftKey(count), { look, letter, opened: false } satisfies Gift);
+    return count;
+  }
+
+  /** The only way a letter ever leaves the server. */
+  async openGift(index: number, keyHash: string | null): Promise<Letter | "missing" | "not-owner" | "too-early"> {
+    const meta = await this.ctx.storage.get<Meta>("meta");
+    if (!meta) return "missing";
+    if (keyHash !== meta.keyHash) return "not-owner";
+    if (Date.now() < meta.unlockAt) return "too-early";
+    const gift = await this.ctx.storage.get<Gift>(giftKey(index));
+    if (!gift) return "missing";
+    if (!gift.opened) await this.ctx.storage.put(giftKey(index), { ...gift, opened: true });
+    return gift.letter;
+  }
+}
+
+const json = (data: unknown, status = 200) =>
+  Response.json(data, { status, headers: { "cache-control": "no-store" } });
+const fail = (status: number, error: string) => json({ error }, status);
+
+function randomId(length: number) {
+  const alphabet = "23456789abcdefghjkmnpqrstuvwxyz_"; // 32 characters, so % is unbiased
+  return [...crypto.getRandomValues(new Uint8Array(length))].map((b) => alphabet[b % 32]).join("");
+}
+
+async function sha256(text: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+const clean = (value: unknown, max: number) =>
+  typeof value === "string" ? value.replace(/\r\n?/g, "\n").trim().slice(0, max) : "";
+
+async function api(request: Request, env: Env, path: string): Promise<Response> {
+  const treeMatch = path.match(/^\/api\/trees\/([a-z0-9_]{8})(?:\/(gifts)(?:\/(\d{1,3})\/open)?)?$/);
+  const auth = request.headers.get("authorization")?.replace(/^Bearer /, "");
+  const keyHash = auth ? await sha256(auth) : null;
+  let body: Record<string, unknown> = {};
+
+  if (request.method === "POST") {
+    if (Number(request.headers.get("content-length") ?? 0) > 20_000) return fail(413, "That letter is too long to send.");
+    const opening = Boolean(treeMatch?.[3]);
+    if (!opening) {
+      const ip = request.headers.get("cf-connecting-ip") ?? "local";
+      if (!(await env.WRITE_LIMIT.limit({ key: ip })).success) return fail(429, "That's a lot at once. Wait a minute, then try again.");
+      const parsed = await request.json().catch(() => null);
+      if (!parsed || typeof parsed !== "object") return fail(400, "That request couldn't be read.");
+      body = parsed as Record<string, unknown>;
+    }
+  }
+
+  if (request.method === "POST" && path === "/api/trees") {
+    const name = clean(body.name, MAX_NAME).replace(/\s+/g, " ");
+    const style = choose(TREE, body.style);
+    if (!name) return fail(400, "Add your name first.");
+    if (!style) return fail(400, "One of those decorations isn't available. Reload and try again.");
+    const now = Date.now();
+    let unlockAt: number;
+    try {
+      unlockAt = env.UNLOCK_IN_SECONDS
+        ? now + Number(env.UNLOCK_IN_SECONDS) * 1000
+        : christmasMidnight(now, typeof body.tz === "string" ? body.tz : "UTC");
+    } catch {
+      unlockAt = christmasMidnight(now, "UTC");
+    }
+    const key = randomId(32);
+    const meta = { name, style, createdAt: now, unlockAt, keyHash: await sha256(key) };
+    for (let i = 0; i < 3; i++) {
+      const slug = randomId(8);
+      if (await env.TREES.getByName(slug).plant(meta)) return json({ slug, key }, 201);
+    }
+    return fail(500, "The tree couldn't be planted. Try again.");
+  }
+
+  if (!treeMatch) return fail(404, "Nothing here.");
+  const tree = env.TREES.getByName(treeMatch[1]);
+  const [, , gifts, index] = treeMatch;
+
+  if (request.method === "GET" && !gifts) {
+    const view = await tree.view(keyHash);
+    return view ? json(view) : fail(404, "There's no tree at this link.");
+  }
+
+  if (request.method === "POST" && gifts && index === undefined) {
+    const look = choose(GIFT, body.look);
+    const style = choose(LETTER, body.letter);
+    const letter = body.letter as Record<string, unknown> | undefined;
+    const message = clean(letter?.message, MAX_MESSAGE);
+    if (!look || !style) return fail(400, "One of those choices isn't available. Reload and try again.");
+    if (!message) return fail(400, "Write something in your letter first.");
+    const result = await tree.addGift(look, { ...style, message, from: clean(letter?.from, MAX_FROM) });
+    if (result === "missing") return fail(404, "There's no tree at this link.");
+    if (result === "full") return fail(409, `This tree already has ${MAX_GIFTS} gifts, and no more fit.`);
+    return json({ index: result }, 201);
+  }
+
+  if (request.method === "POST" && index !== undefined) {
+    const letter = await tree.openGift(Number(index), keyHash);
+    if (letter === "missing") return fail(404, "That gift isn't here.");
+    if (letter === "not-owner") return fail(403, "Only the tree's owner can open gifts.");
+    if (letter === "too-early") return fail(403, "Gifts stay shut until midnight on the 25th.");
+    return json(letter);
+  }
+
+  return fail(405, "That isn't possible here.");
+}
+
+/** Puts the owner's name in the link preview people see in chat apps. */
+async function page(request: Request, env: Env, url: URL) {
+  const html = await env.ASSETS.fetch(new Request(new URL("/", url), { headers: request.headers }));
+  const slug = url.pathname.match(/^\/t\/([a-z0-9_]{8})\/?$/)?.[1];
+  const view = slug ? await env.TREES.getByName(slug).view(null) : null;
+  if (!view || !html.ok) return html;
+  const title = `${view.name}'s tree`;
+  const set = (value: string) => ({ element(e: Element) { e.setAttribute("content", value); } });
+  return new HTMLRewriter()
+    .on("title", { element(e) { e.setInnerContent(title); } })
+    .on('meta[property="og:title"]', set(title))
+    .on('meta[property="og:description"]', set(`Wrap a gift, tuck a letter inside, and leave it for ${view.name} to open at midnight on Christmas.`))
+    .on('meta[property="og:image"]', set(`${url.origin}/share.jpg`))
+    .transform(html);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    return url.pathname.startsWith("/api/") ? api(request, env, url.pathname) : page(request, env, url);
+  },
+} satisfies ExportedHandler<Env>;
