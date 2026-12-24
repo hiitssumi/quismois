@@ -204,7 +204,7 @@ async function page(request: Request, env: Env, url: URL) {
     .on("title", { element(e) { e.setInnerContent(title); } })
     .on('meta[property="og:title"]', set(title))
     .on('meta[property="og:description"]', set(`Wrap a gift, tuck a letter inside, and leave it for ${view.name} to open at midnight on Christmas.`))
-    .on('meta[property="og:image"]', set(view.card ? `${site}/api/trees/${slug}/card.jpg?v=${view.card}` : `${site}/share.jpg?v=2`))
+    .on('meta[property="og:image"]', set(view.card ? `${site}/api/trees/${slug}/card.jpg?v=${view.card}` : `${site}/trees/${view.style.shape}-${view.style.color}.jpg`))
     .on('meta[property="og:image:alt"]', set(`${view.name}'s Christmas tree in a snow globe`))
     .on('meta[property="og:url"]', set(`${site}/t/${slug}`))
     .transform(html);

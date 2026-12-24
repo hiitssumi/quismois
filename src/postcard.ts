@@ -1,7 +1,7 @@
 // The picture a link shows in WhatsApp, X and other apps: the tree itself, with a tag tied beside it.
 import type { TreeStyle } from "../shared/options.ts";
 import { LAND, paintLand, paintMoon, paintSky } from "./painting.ts";
-import type { Stage } from "./stage.ts";
+import type { Globe } from "./flat.ts";
 import { frame, themeOf } from "./theme.ts";
 
 const W = 1200, H = 630, FACE = 'Fondamento, Almendra, "Mystery Quest", cursive';
@@ -25,7 +25,7 @@ function fit(g: CanvasRenderingContext2D, text: string, width: number, sizes: nu
   return { size: 40, out: [text] };
 }
 
-export async function postcard(stage: Stage, style: TreeStyle, title: string, line: string): Promise<Blob | null> {
+export async function postcard(stage: Globe, style: TreeStyle, title: string, line: string): Promise<Blob | null> {
   const t = themeOf(style.color), c = document.createElement("canvas"), g = c.getContext("2d")!;
   c.width = W; c.height = H;
   const [tile, santa] = await Promise.all([load(frame(t).slice(5, -2)), load("/santa.webp"), document.fonts.load(`italic 60px Fondamento`)]);
@@ -41,7 +41,7 @@ export async function postcard(stage: Stage, style: TreeStyle, title: string, li
   const shade = g.createRadialGradient(at.x, 540, 60, at.x, 540, 270);
   shade.addColorStop(0, "#1c245099"); shade.addColorStop(1, "#1c245000");
   g.save(); g.translate(0, 405); g.scale(1, 0.25); g.fillStyle = shade; g.fillRect(at.x - 300, 200, 600, 700); g.restore();
-  stage.portrait(g, W, H, at.x, at.y);
+  await stage.portrait(g, W, H, at.x, at.y);
   if (santa) g.drawImage(santa, 64, 4, 470, (470 * santa.height) / santa.width);
 
   // The tag.

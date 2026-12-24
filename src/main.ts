@@ -13,7 +13,7 @@ import { leapCard, letterPage, restyle } from "./card.ts";
 import { designOf } from "./paper.ts";
 import { applyTheme, themeOf } from "./theme.ts";
 import { chime, snowfall, toggleMusic, toggleSound } from "./sound.ts";
-import type { Stage } from "./stage.ts";
+import { FlatGlobe, type Globe } from "./flat.ts";
 import { sprinkle, World } from "./world.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -149,29 +149,44 @@ const any = <T extends readonly Option[]>(list: T) => list[Math.floor(Math.rando
 
 const world = new World();
 const dress = (color: TreeStyle["color"]) => { applyTheme(color); world.paint(themeOf(color)); };
-let stage: Stage | undefined;
+let stage: Globe | undefined;
 let ready: Promise<void>;
-/** After an update, a page saved by the browser can ask for files that are gone. Loading it afresh, once, puts that right. */
+/** A page saved from before an update can ask for files that are gone. Loading it afresh, once, puts that right. */
 function fetchAgain(e: unknown): never {
-  if (!sessionStorage.getItem("quismois:again")) { sessionStorage.setItem("quismois:again", "1"); location.reload(); }
+  const [came] = performance.getEntriesByType("navigation") as PerformanceNavigationTiming[];
+  if (navigator.onLine && came && came.type !== "reload") location.reload();
   throw e;
 }
 
+function useGlobe(globe: Globe) {
+  stage = globe;
+  globe.onNight = (k) => world.setNight(k);
+  globe.onAlign = (x, y, middle, radius) => world.align(x, y, middle, radius);
+  globe.isScenery = (x, y) => world.hover(x, y);
+  globe.onMiss = (x, y) => { const c = world.at(x, y); if (c) { world.poke(c, x, y); tried("poke"); } else { world.touch(x, y); tried("snow"); } };
+  globe.onSpin = () => tried("spin");
+  globe.onTree = (x, y) => { globe.jiggle(); sprinkle(x, y, 14, 110); chime("tree"); tried("tree"); if (mode === "home") lightOne(); };
+  globe.onPick = (i) => { if (mode === "tree" && canOpen()) void openGift(i); };
+  globe.focus($("focus"), true);
+  document.body.classList.add("ready");
+}
+
+/** The painted globe, for a phone whose 3D is missing, switched off, or gives out part way. */
+function goFlat(why: unknown) {
+  if (stage instanceof FlatGlobe) return;
+  console.warn("Using the painted globe:", why);
+  document.body.classList.add("flat");
+  done.add("spin");
+  useGlobe(new FlatGlobe($("stage")));
+  if (tree) { stage!.setTree(tree.style, tree.name); stage!.setGifts(tree.gifts, false); light(true); } else if (mode === "home") { stage!.setTree(plan.style, plan.name.trim() || "Your name"); stage!.setGifts(SAMPLE.map((look) => ({ look, opened: false })), false); stage!.setLight(candles, false, true); }
+}
+
 function loadStage() {
-  ready = Promise.all([import("./stage.ts").catch(fetchAgain), document.fonts.load("italic 60px Fondamento").catch(() => [])]).then(([{ Stage }]) => {
-    stage = new Stage($<HTMLCanvasElement>("stage"));
-    stage.onNight = (k) => world.setNight(k);
-    stage.onAlign = (x, y, middle, radius) => world.align(x, y, middle, radius);
-    stage.isScenery = (x, y) => world.hover(x, y);
-    stage.onMiss = (x, y) => { const c = world.at(x, y); if (c) { world.poke(c, x, y); tried("poke"); } else { world.touch(x, y); tried("snow"); } };
-    stage.onSpin = () => tried("spin");
-    setInterval(() => { stage!.look = world.lean; }, 50);
-    stage.onTree = (x, y) => { stage!.jiggle(); sprinkle(x, y, 14, 110); chime("tree"); tried("tree"); if (mode === "home") lightOne(); };
-    stage.focus($("focus"), true);
-    stage.onPick = (i) => { if (mode === "tree" && canOpen()) void openGift(i); };
-    document.body.classList.add("ready");
-    sessionStorage.removeItem("quismois:again");
-  }).catch(() => toast("This browser can't draw the 3D globe, but everything else still works."));
+  const letters = document.fonts?.load("italic 60px Fondamento").catch(() => []);
+  ready = Promise.all([import("./stage.ts").catch(fetchAgain), letters])
+    .then(([{ Stage }]) => { const globe = new Stage($<HTMLCanvasElement>("stage")); globe.onLost = () => goFlat("the 3D drawing was lost"); useGlobe(globe); })
+    .catch(goFlat);
+  setInterval(() => { if (stage) stage.look = world.lean; }, 50);
   return ready;
 }
 
@@ -390,7 +405,7 @@ async function hangPicture() {
     const blob = await postcard(stage, t.style, `${possessive(t.name)} tree`, "Leave me a gift to open at midnight on the 25th.");
     if (!blob || slug !== at) return;
     const res = await fetch(`/api/trees/${at}/card.jpg`, { method: "POST", headers: { "content-type": "image/jpeg", authorization: `Bearer ${key}` }, body: blob });
-    if (res.ok && tree && slug === at) { tree.card = ((await res.json()) as { card: number }).card; showPicture(); }
+    if (res.ok && tree && slug === at) { tree.card = ((await res.json()) as { card: number }).card; if (document.getElementById("share")) sharePanel(); }
   } catch { /* The link still works, with the site's own picture. */ } finally { painting = ""; if (slug === at) shareReady(); }
 }
 /** Chat apps remember the first picture they see for a link, so the link waits until its picture is up. */
@@ -405,22 +420,23 @@ function showPicture() {
 
 function sharePanel(planted = false) {
   mode = "letter"; // keeps live updates from replacing this panel
-  const link = `${location.origin}/t/${slug}`;
+  // Chat apps remember a link's first picture for days. The ending changes when the picture does, so they always fetch the right one.
+  const plain = `${location.origin}/t/${slug}`, link = tree?.card ? `${plain}?p=${tree.card.toString(36).slice(-5)}` : plain;
   const text = `I planted a Christmas tree. Leave me a gift to open at midnight on the 25th: ${link}`;
   const native = "share" in navigator;
   show(
     heading("h2", planted ? "Your tree is planted" : "Share your tree"),
     h("p", {}, "Send this link to friends. Each gift lights a candle, and twelve light the whole tree. After that they climb to a peak around it."),
     h("output", { class: "link" }, link.replace(/^https?:\/\//, "")),
-    h("div", { class: "actions", id: "share", inert: planted && Boolean(stage) },
+    h("div", { class: "actions", id: "share", inert: planted },
       copier("Copy link", link, "main"),
       h("a", { class: "plain", target: "_blank", rel: "noopener", href: `https://wa.me/?text=${encodeURIComponent(text)}` }, "WhatsApp"),
       native && h("button", { class: "plain", onclick: () => void navigator.share({ text: text.replace(` ${link}`, ""), url: link }).catch(() => {}) }, "More")),
-    h("figure", { id: "postcard" }, planted && Boolean(stage) && h("figcaption", {}, "Painting the picture for your link…")),
+    h("figure", { id: "postcard" }, planted && h("figcaption", {}, "Painting the picture for your link…")),
     h("div", { class: "note" },
       h("h3", {}, "Keep your key"),
       h("p", {}, "Only this browser can open your gifts right now. Save your private link to open them on another device, or in case you clear your history. Don't share it."),
-      copier("Copy private link", `${link}#key=${keys()[slug] ?? ""}`, "plain")),
+      copier("Copy private link", `${plain}#key=${keys()[slug] ?? ""}`, "plain")),
     h("button", { class: "text", onclick: () => { treePanel(); settle(); } }, "Back to my tree"));
   showPicture();
   if (planted) setTimeout(shareReady, 10_000);

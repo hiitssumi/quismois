@@ -37,6 +37,8 @@ export class Stage {
   onMiss: (x: number, y: number) => void = () => {};
   isScenery: (x: number, y: number) => boolean = () => false;
   onNight: (k: number) => void = () => {};
+  /** The phone took the 3D drawing away and has not given it back. */
+  onLost: () => void = () => {};
   onAlign: (x: number, ground: number, middle: number, radius: number) => void = () => {};
 
   private renderer: THREE.WebGLRenderer;
@@ -73,7 +75,12 @@ export class Stage {
   private clock = 0;
 
   constructor(private canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    // Older and busier phones may refuse the best quality but manage a plainer one.
+    try { this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true }); }
+    catch { this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true, powerPreference: "low-power" }); }
+    let gone = 0;
+    canvas.addEventListener("webglcontextlost", () => { gone = window.setTimeout(() => { this.renderer.setAnimationLoop(null); this.onLost(); }, 3000); });
+    canvas.addEventListener("webglcontextrestored", () => { clearTimeout(gone); this.shaded = 99; });
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, matchMedia("(pointer: coarse)").matches ? 1.75 : 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.autoUpdate = false;
