@@ -43,7 +43,7 @@ button { cursor: pointer; }
 .critter .wing { transform-box: fill-box; transform-origin: 90% 100%; animation: flap 0.5s steps(4) infinite alternate; }
 .critter .eye { transform-box: fill-box; transform-origin: center; animation: blink 5s infinite; }
 .moon { --m: clamp(5.4rem, 7.4vw, 7rem); width: var(--m); left: min(calc(var(--gx) + var(--gr) * 0.98 - var(--m) / 2), calc(100vw - var(--m) * 0.86)); top: calc(8rem - var(--m) / 2); }
-.moon .body { position: relative; border-radius: 50%; overflow: hidden; }
+.moon .body { opacity: 0.93; position: relative; border-radius: 50%; overflow: hidden; }
 .moon canvas { display: block; width: 100%; } .moon canvas + canvas { position: absolute; inset: 0; opacity: 0; transition: opacity 0.15s; }
 .moon.awake canvas + canvas { opacity: 1; }
 /* Far off and high up. flight.ts moves every reindeer and the sleigh separately. */

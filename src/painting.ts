@@ -250,11 +250,13 @@ export function paintMoon(awake: boolean) {
       // Ochre stains that dried with a darker rim.
       const stain = fbm(x / 30 + 20, y / 30 + 3);
       if (dist > 0.3) rgb = mix(rgb, [204, 170, 104], step(0.6, 0.63, stain) * 0.55 + Math.max(0, 1 - Math.abs(stain - 0.615) * 60) * 0.3);
-      rgb = mix(rgb, [150, 140, 110], step(0.9, 1, dist) * 0.35).map((v) => v + speck * 20);
+      rgb = mix(rgb, [150, 140, 110], step(0.9, 1, dist) * 0.35);
+      // Seen through night air: dimmer, and a little bluer than fresh paint.
+      rgb = [rgb[0] * 0.79, rgb[1] * 0.81, rgb[2] * 0.86].map((v) => v + speck * 16);
     } else {
       const far = (dist - 1) * R, torn = 34 + (fbm(x / 46 + 40, y / 46) - 0.45) * 92, bloom = step(torn + 13, torn - 9, far);
-      rgb = mix([240, 226, 150], [255, 253, 240], bloom);
-      a = Math.max(bloom * (0.97 - far / 150), step(106, 4, far) * 0.55) * (0.85 + wash * 0.3) + speck * 0.12 * step(106, 60, far);
+      rgb = mix([176, 178, 150], [204, 202, 172], bloom);
+      a = Math.max(bloom * (0.34 - far / 300), step(106, 4, far) * 0.26) * (0.85 + wash * 0.3) + speck * 0.12 * step(106, 60, far);
     }
     d.data.set([rgb[0], rgb[1], rgb[2], Math.max(0, Math.min(1, a)) * 255], i);
   }
@@ -263,8 +265,8 @@ export function paintMoon(awake: boolean) {
   // Crater rays, scratched out with something sharp.
   g.save();
   g.beginPath(); g.arc(M, M, R - 3, 0, 7); g.clip();
-  g.strokeStyle = "#fffdf0";
-  for (const [x, y, n, l] of [[-82, 62, 11, 62], [112, -92, 9, 40]]) for (let i = 0; i < n; i++) { const t = (i / n) * 6.283 + r() * 0.3, q = l * (0.6 + r() * 0.7); g.globalAlpha = 0.75; g.lineWidth = 1.4 + r() * 2.4; g.beginPath(); g.moveTo(M + x + Math.cos(t) * 7, M + y + Math.sin(t) * 7); g.quadraticCurveTo(M + x + Math.cos(t + 0.16) * q * 0.6, M + y + Math.sin(t + 0.16) * q * 0.6, M + x + Math.cos(t) * q, M + y + Math.sin(t) * q); g.stroke(); }
+  g.strokeStyle = "#dcdac6";
+  for (const [x, y, n, l] of [[-82, 62, 11, 62], [112, -92, 9, 40]]) for (let i = 0; i < n; i++) { const t = (i / n) * 6.283 + r() * 0.3, q = l * (0.6 + r() * 0.7); g.globalAlpha = 0.5; g.lineWidth = 1.4 + r() * 2.4; g.beginPath(); g.moveTo(M + x + Math.cos(t) * 7, M + y + Math.sin(t) * 7); g.quadraticCurveTo(M + x + Math.cos(t + 0.16) * q * 0.6, M + y + Math.sin(t + 0.16) * q * 0.6, M + x + Math.cos(t) * q, M + y + Math.sin(t) * q); g.stroke(); }
   g.restore();
 
   // A pool of paint: pale in the middle, darker where it dried at the edge.
@@ -275,7 +277,7 @@ export function paintMoon(awake: boolean) {
   g.save();
   g.translate(M + 4, M + 14);
   g.rotate(-0.36);
-  pool(-86, 58, 25, 23, "#b9522f", 0.8); pool(92, 52, 26, 24, "#b9522f", 0.8);
+  pool(-86, 58, 25, 23, "#a2513a", 0.62); pool(92, 52, 26, 24, "#a2513a", 0.62);
   for (const s of [-1, 1]) {
     const x = s * 56;
     pool(x, 2, 34, 25, "#8c5a9c", 0.5); pool(x + s * 3, 8, 23, 13, "#6d3f82", 0.45);
